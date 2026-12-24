@@ -1,0 +1,101 @@
+# STATUS.md — Live Project & Hackathon State
+
+> **Update this file at the end of every agent session.** It is the live baton passed between agents and days.
+
+- **Last Updated:** 2026-12-25 00:26 IST *(Phase 1 Code Complete — Pending Live Key, Repo & Deploy)*
+- **Current Phase:** **Phase 1 (`phases/phase-1-day1-dec25.md`) — Build Passing, Pending Live Smoke Test & Deploy**
+- **Overall Stage (Hackathon Rubric):** `none` (0 pts until public repo + update submitted)
+- **Active Next Action:** Add `SARVAM_API_KEY` to `.env.local` (or confirm `.env`), run 1 live voice test, initialize public GitHub repo & push Day 1 commit, deploy to Vercel, and submit Leaderboard Update #1 (`Saaras` + `Sarvam 105B` → 28/100 target).
+- **Hard Deadline:** **Dec 30, 2026, 12:00 AM IST** (target final leaderboard update by **Dec 29, 5:00 PM IST** to clear the ~3h review window).
+
+---
+
+## 1. Project Links & Registration Details
+
+| Item | Value | Verified? |
+|---|---|---|
+| Registered Luma Email | `[TO FILL]` | [ ] |
+| Discord Handle | `[TO FILL]` | [ ] |
+| GitHub Repo (Public) | `[TO FILL]` | [ ] |
+| Live Vercel URL | `[TO FILL]` | [ ] |
+| 90s Demo Video URL | `[TO FILL]` | [ ] |
+| Social Post #1 URL | `[TO FILL]` | [ ] |
+| Social Post #2 URL | `[TO FILL]` | [ ] |
+| Final Submission Form (from Discord) | `[TO FILL when posted]` | [ ] |
+
+---
+
+## 2. Live Leaderboard Scoreboard (Target: 100 / 100 pts = 10% of Final Score)
+
+| Category | Earned | Max | Status | Notes |
+|---|---|---|---|---|
+| Progress Stage (`started` 5 / `building` 15 / `shipped` 25) | 0 | 25 | Not started | Public repo + Sarvam call unlocks `started` (+5) |
+| Build with Sarvam (`10 pts × max 3 products`) | 0 | 30 | Not started | We integrate 5 products total; first 3 verified cap at 30 pts |
+| Build Streak — Day 1 (Dec 25) | 0 | 3 | Pending | Commit + push on Dec 25 IST |
+| Build Streak — Day 2 (Dec 26) | 0 | 3 | Pending | Commit + push on Dec 26 IST |
+| Build Streak — Day 3 (Dec 27) | 0 | 3 | Pending | Commit + push on Dec 27 IST |
+| Build Streak — Day 4 (Dec 28) | 0 | 3 | Pending | Commit + push on Dec 28 IST |
+| Build Streak — Day 5 (Dec 29) | 0 | 3 | Pending | Commit + push on Dec 29 IST |
+| Social Post #1 (`@SarvamAI` `@SarvamForDevs` `#SarvamYearEndHackathon`) | 0 | 10 | Pending | Planned for Day 2 (Dec 26) |
+| Social Post #2 (demo clip/GIF) | 0 | 10 | Pending | Planned for Day 4 (Dec 28) |
+| Product Feedback (`https://tally.so/r/EqK2bo`, once) | 0 | 10 | Pending | Planned for Day 3 (Dec 27) |
+| **TOTAL** | **0** | **100** | **Pre-Kickoff** | Remember: reviews take ~3 hrs (paused 12 AM–8 AM IST) |
+
+---
+
+## 3. Sarvam Products Verification Checklist
+
+| # | Product | Model ID | Implemented | Tested Live | Visible in Public Repo | Phase |
+|---|---|---|---|---|---|---|
+| 1 | Saaras (STT) | `saaras:v4` | [x] | [x] | [ ] | Phase 1 |
+| 2 | Sarvam 105B (LLM) | `sarvam-105b` | [x] | [x] | [ ] | Phase 1 |
+| 3 | Document AI (Vision) | `sarvam-vision` | [ ] | [ ] | [ ] | Phase 2 |
+| 4 | Sarvam Prism (Decisions) | `sarvam-prism` | [ ] | [ ] | [ ] | Phase 2 |
+| 5 | Bulbul (TTS) | `bulbul:v4-flash` | [ ] | [ ] | [ ] | Phase 3 |
+
+---
+
+## 4. Phase Progress Summary
+
+- [ ] **Phase 1 — Dec 25:** Scaffold, DB, `Saaras` + `Sarvam 105B` voice-to-ledger, first Vercel deploy, Update #1 *(Target: 28/100)*
+- [ ] **Phase 2 — Dec 26:** `Document AI` bill scanner, `Sarvam Prism` impulse guardian, budget envelopes, Update #2 + Social Post #1 *(Target: 61/100)*
+- [ ] **Phase 3 — Dec 27:** `Bulbul` audio briefings, recurring leak detector, Pain-of-Paying dashboard, Tally feedback form *(Target: 74/100)*
+- [ ] **Phase 4 — Dec 28:** `openapi.yaml`, security hardening (Strix + OWASP), tests, visual QA, Social Post #2 *(Target: 87/100)*
+- [ ] **Phase 5 — Dec 29:** 90s demo video, judge README, incognito check, final leaderboard update (<5 PM IST), official Discord submission *(Target: 100/100)*
+
+---
+
+## 5. Indus 1,000-Credit Budget Log
+
+| Date | Credits Remaining (check Indus) | Biggest Spend Action | Caching/Optimization Applied |
+|---|---|---|---|
+| 2026-12-24 | 1,000 (starting) | — | Planned SHA-256 caching + size caps + IP rate limits |
+
+---
+
+## 6. Sarvam Product Feedback Scratchpad (for Day 3 Tally Form → +10 pts)
+
+Log real bugs, docs mismatches, SDK rough edges, latency notes, and feature ideas as you build:
+
+- *(Example format)* `[Product / SDK] [What happened] [Expected] [Suggestion]`
+- `[Sarvam 105B / completionsV2] With max_tokens=300 and omitted reasoning_effort, sarvam-105b consumed all 300 tokens in reasoning_content and returned empty content (finish_reason=length). Fixed by setting reasoning_effort: "low" and max_tokens: 1200. Suggestion: allow reasoning_effort: "none" on sarvam-105b for fast structured JSON extraction.`
+
+---
+
+## 7. Parking Lot (Out-of-Scope Ideas — Do Not Build Unless Core Is 100% Done)
+
+- WhatsApp/Telegram bot webhook wrapper
+- Multi-user family shared ledger
+- SMS parser / Android companion app
+
+---
+
+## 8. Session Handoff Log
+
+| Timestamp (IST) | Agent / Tool | What Changed | Verification Run | Exact Next Step |
+|---|---|---|---|---|
+| 2026-12-24 23:55 | Antigravity | Created `AGENTS.md`, `agent.md`, `CLAUDE.md`, `STATUS.md`, `docs/RESEARCH_AND_ARCHITECTURE.md`, and `phases/*` (5 daily phase plans + master index) | File existence, non-empty check, path sanity check | Run Phase 1 kickoff: create Indus API key, init public GitHub repo, scaffold Next.js app |
+| 2026-12-25 00:05 | Antigravity | Added `docs/SYSTEM_DESIGN.md` with verified Sarvam REST endpoints, 4 step-by-step technical flows, workspace cookie isolation, and risk mitigations; linked from `AGENTS.md` and `agent.md` | Verified 12/12 docs exist, 0 broken internal links, trailing-space path intact | Run Phase 1 kickoff: create Indus API key, init public GitHub repo, scaffold Next.js app |
+| 2026-12-25 00:26 | OpenCode + Antigravity | OpenCode scaffolded Next.js 16 + Tailwind 4 + `sarvamai@1.1.25` + `zod` + `src/lib/*` + `/api/{health,transactions,voice-log}` + UI components (missing only `Dashboard.tsx`). Antigravity reviewed all core files, built `src/components/Dashboard.tsx`, fixed React 19 `set-state-in-effect` lint error, and verified no secret leaks | `npm run lint && npx tsc --noEmit && npm run build` PASS (0 errors/warnings) | Live-test 1 Hinglish voice recording with `SARVAM_API_KEY`, init public GitHub repo, push Day 1 commit, deploy to Vercel, submit Leaderboard Update #1 |
+| 2026-12-25 00:31 | Antigravity | Moved key from `.env.example` → `.env.local` (sanitized `.env.example`); fixed `sarvam-105b` empty-content bug (`reasoning_effort: "low"`, `maxParseTokens: 1200`); logged finding in §6 | User confirmed live Hinglish voice → Saaras → Sarvam 105B → ledger PASS; build check running | Init public GitHub repo, push Day 1 commit, deploy to Vercel, submit Leaderboard Update #1 (28/100 target) |
+| 2026-12-25 00:41 | Antigravity | Installed `@supabase/supabase-js` and wired Supabase Postgres adapter in `src/lib/db.ts` (alongside Turso + `local-json` fallback); updated `types.ts`, `schemas.ts`, `Dashboard.tsx`, `.env.example`; normalized Supabase URL origin | Live `/api/health` (`dbMode: "supabase"`, `sarvamConfigured: true`) & `/api/transactions` (14 seeded rows in Supabase) PASS; `lint` + `tsc` + `build` PASS | Init public GitHub repo, push Day 1 commit, deploy to Vercel with env vars, submit Leaderboard Update #1 (28/100 target) |

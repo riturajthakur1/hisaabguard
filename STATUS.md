@@ -2,10 +2,10 @@
 
 > **Update this file at the end of every agent session.** It is the live baton passed between agents and days.
 
-- **Last Updated:** 2026-12-25 00:48 IST *(Phase 1 Complete & Deployed Live!)*
-- **Current Phase:** **Phase 1 DONE → Ready for Phase 2 (`phases/phase-2-day2-dec26.md`)**
-- **Overall Stage (Hackathon Rubric):** `started` (pending Leaderboard Update #1 submission)
-- **Active Next Action:** Submit **Leaderboard Update #1** on `https://www.sarvam.ai/year-end-hackathon` (repo + live URL + `Saaras` + `Sarvam 105B` → unlocks **28 / 100 pts**). Then begin **Phase 2 (Dec 26)** — `Document AI` bill scanner + `Sarvam Prism` impulse guardian!
+- **Last Updated:** 2026-12-25 00:50 IST *(Phase 1 100% Complete — Update #1 Submitted!)*
+- **Current Phase:** **Phase 1 COMPLETE → Ready for Phase 2 (`phases/phase-2-day2-dec26.md`)**
+- **Overall Stage (Hackathon Rubric):** `started` (Update #1 submitted — pending 8:00 AM IST review)
+- **Active Next Action:** Start **Phase 2 (Dec 26)** — `Document AI` (`sarvam-vision`) bill scanner + `Sarvam Prism` (`sarvam-prism`) ~44 ms impulse guardian + Budget Envelopes + Social Post #1 *(target: 61 / 100 pts)*.
 - **Hard Deadline:** **Dec 30, 2026, 12:00 AM IST** (target final leaderboard update by **Dec 29, 5:00 PM IST** to clear the ~3h review window).
 
 ---
@@ -29,8 +29,8 @@
 
 | Category | Earned | Max | Status | Notes |
 |---|---|---|---|---|
-| Progress Stage (`started` 5 / `building` 15 / `shipped` 25) | 0 | 25 | Not started | Public repo + Sarvam call unlocks `started` (+5) |
-| Build with Sarvam (`10 pts × max 3 products`) | 0 | 30 | Not started | We integrate 5 products total; first 3 verified cap at 30 pts |
+| Progress Stage (`started` 5 / `building` 15 / `shipped` 25) | 5 | 25 | Submitted (`started`) | Update #1 submitted Dec 25 00:50 IST (review starts 8:00 AM IST) |
+| Build with Sarvam (`10 pts × max 3 products`) | 20 | 30 | Submitted (2/3 cap) | `Saaras` + `Sarvam 105B` live in public repo (pending review) |
 | Build Streak — Day 1 (Dec 25) | 3 | 3 | Pushed | Commit `fac09d8` pushed to public repo on Dec 25 IST (pending review) |
 | Build Streak — Day 2 (Dec 26) | 0 | 3 | Pending | Commit + push on Dec 26 IST |
 | Build Streak — Day 3 (Dec 27) | 0 | 3 | Pending | Commit + push on Dec 27 IST |
@@ -39,7 +39,7 @@
 | Social Post #1 (`@SarvamAI` `@SarvamForDevs` `#SarvamYearEndHackathon`) | 0 | 10 | Pending | Planned for Day 2 (Dec 26) |
 | Social Post #2 (demo clip/GIF) | 0 | 10 | Pending | Planned for Day 4 (Dec 28) |
 | Product Feedback (`https://tally.so/r/EqK2bo`, once) | 0 | 10 | Pending | Planned for Day 3 (Dec 27) |
-| **TOTAL** | **0** | **100** | **Pre-Kickoff** | Remember: reviews take ~3 hrs (paused 12 AM–8 AM IST) |
+| **TOTAL** | **28** | **100** | **Submitted (Pending Review)** | Reviews start 8:00 AM IST; ~3h turnaround |
 
 ---
 
@@ -57,7 +57,7 @@
 
 ## 4. Phase Progress Summary
 
-- [x] **Phase 1 — Dec 25:** Scaffold, DB, `Saaras` + `Sarvam 105B` voice-to-ledger, first Vercel deploy, Update #1 *(Target: 28/100 — deploy live, just submit Update #1 form)*
+- [x] **Phase 1 — Dec 25:** Scaffold, DB, `Saaras` + `Sarvam 105B` voice-to-ledger, first Vercel deploy, Update #1 *(Target: 28/100 — SUBMITTED!)*
 - [ ] **Phase 2 — Dec 26:** `Document AI` bill scanner, `Sarvam Prism` impulse guardian, budget envelopes, Update #2 + Social Post #1 *(Target: 61/100)*
 - [ ] **Phase 3 — Dec 27:** `Bulbul` audio briefings, recurring leak detector, Pain-of-Paying dashboard, Tally feedback form *(Target: 74/100)*
 - [ ] **Phase 4 — Dec 28:** `openapi.yaml`, security hardening (Strix + OWASP), tests, visual QA, Social Post #2 *(Target: 87/100)*
@@ -100,3 +100,4 @@ Log real bugs, docs mismatches, SDK rough edges, latency notes, and feature idea
 | 2026-12-25 00:31 | Antigravity | Moved key from `.env.example` → `.env.local` (sanitized `.env.example`); fixed `sarvam-105b` empty-content bug (`reasoning_effort: "low"`, `maxParseTokens: 1200`); logged finding in §6 | User confirmed live Hinglish voice → Saaras → Sarvam 105B → ledger PASS; build check running | Init public GitHub repo, push Day 1 commit, deploy to Vercel, submit Leaderboard Update #1 (28/100 target) |
 | 2026-12-25 00:41 | Antigravity | Installed `@supabase/supabase-js` and wired Supabase Postgres adapter in `src/lib/db.ts` (alongside Turso + `local-json` fallback); updated `types.ts`, `schemas.ts`, `Dashboard.tsx`, `.env.example`; normalized Supabase URL origin | Live `/api/health` (`dbMode: "supabase"`, `sarvamConfigured: true`) & `/api/transactions` (14 seeded rows in Supabase) PASS; `lint` + `tsc` + `build` PASS | Init public GitHub repo, push Day 1 commit, deploy to Vercel with env vars, submit Leaderboard Update #1 (28/100 target) |
 | 2026-12-25 00:48 | Antigravity | Created public GitHub repo (`riturajthakur1/hisaabguard`, commit `fac09d8`), deployed to Vercel production (`https://hisaabguard.vercel.app`) with Supabase + Sarvam env vars | Browser host-verified `https://hisaabguard.vercel.app` HTTP 200, `Saaras + 105B live`, `supabase`, 14 seeded rows | Submit Leaderboard Update #1 on `sarvam.ai/year-end-hackathon` (28/100 target), then start Phase 2 (`Document AI` + `Sarvam Prism`) |
+| 2026-12-25 00:50 | Antigravity | Pre-filled & user submitted Leaderboard Update #1 (`Saaras` + `Sarvam 105B`, repo + live URL) | Phase 1 COMPLETE (28/100 pending 8 AM IST review) | Start Phase 2 (`phases/phase-2-day2-dec26.md`): `Document AI` + `Sarvam Prism` + Budget Envelopes + Social Post #1 |

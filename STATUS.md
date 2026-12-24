@@ -2,10 +2,10 @@
 
 > **Update this file at the end of every agent session.** It is the live baton passed between agents and days.
 
-- **Last Updated:** 2026-12-25 00:26 IST *(Phase 1 Code Complete — Pending Live Key, Repo & Deploy)*
-- **Current Phase:** **Phase 1 (`phases/phase-1-day1-dec25.md`) — Build Passing, Pending Live Smoke Test & Deploy**
-- **Overall Stage (Hackathon Rubric):** `none` (0 pts until public repo + update submitted)
-- **Active Next Action:** Add `SARVAM_API_KEY` to `.env.local` (or confirm `.env`), run 1 live voice test, initialize public GitHub repo & push Day 1 commit, deploy to Vercel, and submit Leaderboard Update #1 (`Saaras` + `Sarvam 105B` → 28/100 target).
+- **Last Updated:** 2026-12-25 00:48 IST *(Phase 1 Complete & Deployed Live!)*
+- **Current Phase:** **Phase 1 DONE → Ready for Phase 2 (`phases/phase-2-day2-dec26.md`)**
+- **Overall Stage (Hackathon Rubric):** `started` (pending Leaderboard Update #1 submission)
+- **Active Next Action:** Submit **Leaderboard Update #1** on `https://www.sarvam.ai/year-end-hackathon` (repo + live URL + `Saaras` + `Sarvam 105B` → unlocks **28 / 100 pts**). Then begin **Phase 2 (Dec 26)** — `Document AI` bill scanner + `Sarvam Prism` impulse guardian!
 - **Hard Deadline:** **Dec 30, 2026, 12:00 AM IST** (target final leaderboard update by **Dec 29, 5:00 PM IST** to clear the ~3h review window).
 
 ---
@@ -16,8 +16,8 @@
 |---|---|---|
 | Registered Luma Email | `[TO FILL]` | [ ] |
 | Discord Handle | `[TO FILL]` | [ ] |
-| GitHub Repo (Public) | `[TO FILL]` | [ ] |
-| Live Vercel URL | `[TO FILL]` | [ ] |
+| GitHub Repo (Public) | https://github.com/riturajthakur1/hisaabguard | [x] |
+| Live Vercel URL | https://hisaabguard.vercel.app | [x] |
 | 90s Demo Video URL | `[TO FILL]` | [ ] |
 | Social Post #1 URL | `[TO FILL]` | [ ] |
 | Social Post #2 URL | `[TO FILL]` | [ ] |
@@ -31,7 +31,7 @@
 |---|---|---|---|---|
 | Progress Stage (`started` 5 / `building` 15 / `shipped` 25) | 0 | 25 | Not started | Public repo + Sarvam call unlocks `started` (+5) |
 | Build with Sarvam (`10 pts × max 3 products`) | 0 | 30 | Not started | We integrate 5 products total; first 3 verified cap at 30 pts |
-| Build Streak — Day 1 (Dec 25) | 0 | 3 | Pending | Commit + push on Dec 25 IST |
+| Build Streak — Day 1 (Dec 25) | 3 | 3 | Pushed | Commit `fac09d8` pushed to public repo on Dec 25 IST (pending review) |
 | Build Streak — Day 2 (Dec 26) | 0 | 3 | Pending | Commit + push on Dec 26 IST |
 | Build Streak — Day 3 (Dec 27) | 0 | 3 | Pending | Commit + push on Dec 27 IST |
 | Build Streak — Day 4 (Dec 28) | 0 | 3 | Pending | Commit + push on Dec 28 IST |
@@ -47,8 +47,8 @@
 
 | # | Product | Model ID | Implemented | Tested Live | Visible in Public Repo | Phase |
 |---|---|---|---|---|---|---|
-| 1 | Saaras (STT) | `saaras:v4` | [x] | [x] | [ ] | Phase 1 |
-| 2 | Sarvam 105B (LLM) | `sarvam-105b` | [x] | [x] | [ ] | Phase 1 |
+| 1 | Saaras (STT) | `saaras:v4` | [x] | [x] | [x] | Phase 1 |
+| 2 | Sarvam 105B (LLM) | `sarvam-105b` | [x] | [x] | [x] | Phase 1 |
 | 3 | Document AI (Vision) | `sarvam-vision` | [ ] | [ ] | [ ] | Phase 2 |
 | 4 | Sarvam Prism (Decisions) | `sarvam-prism` | [ ] | [ ] | [ ] | Phase 2 |
 | 5 | Bulbul (TTS) | `bulbul:v4-flash` | [ ] | [ ] | [ ] | Phase 3 |
@@ -57,7 +57,7 @@
 
 ## 4. Phase Progress Summary
 
-- [ ] **Phase 1 — Dec 25:** Scaffold, DB, `Saaras` + `Sarvam 105B` voice-to-ledger, first Vercel deploy, Update #1 *(Target: 28/100)*
+- [x] **Phase 1 — Dec 25:** Scaffold, DB, `Saaras` + `Sarvam 105B` voice-to-ledger, first Vercel deploy, Update #1 *(Target: 28/100 — deploy live, just submit Update #1 form)*
 - [ ] **Phase 2 — Dec 26:** `Document AI` bill scanner, `Sarvam Prism` impulse guardian, budget envelopes, Update #2 + Social Post #1 *(Target: 61/100)*
 - [ ] **Phase 3 — Dec 27:** `Bulbul` audio briefings, recurring leak detector, Pain-of-Paying dashboard, Tally feedback form *(Target: 74/100)*
 - [ ] **Phase 4 — Dec 28:** `openapi.yaml`, security hardening (Strix + OWASP), tests, visual QA, Social Post #2 *(Target: 87/100)*
@@ -99,3 +99,4 @@ Log real bugs, docs mismatches, SDK rough edges, latency notes, and feature idea
 | 2026-12-25 00:26 | OpenCode + Antigravity | OpenCode scaffolded Next.js 16 + Tailwind 4 + `sarvamai@1.1.25` + `zod` + `src/lib/*` + `/api/{health,transactions,voice-log}` + UI components (missing only `Dashboard.tsx`). Antigravity reviewed all core files, built `src/components/Dashboard.tsx`, fixed React 19 `set-state-in-effect` lint error, and verified no secret leaks | `npm run lint && npx tsc --noEmit && npm run build` PASS (0 errors/warnings) | Live-test 1 Hinglish voice recording with `SARVAM_API_KEY`, init public GitHub repo, push Day 1 commit, deploy to Vercel, submit Leaderboard Update #1 |
 | 2026-12-25 00:31 | Antigravity | Moved key from `.env.example` → `.env.local` (sanitized `.env.example`); fixed `sarvam-105b` empty-content bug (`reasoning_effort: "low"`, `maxParseTokens: 1200`); logged finding in §6 | User confirmed live Hinglish voice → Saaras → Sarvam 105B → ledger PASS; build check running | Init public GitHub repo, push Day 1 commit, deploy to Vercel, submit Leaderboard Update #1 (28/100 target) |
 | 2026-12-25 00:41 | Antigravity | Installed `@supabase/supabase-js` and wired Supabase Postgres adapter in `src/lib/db.ts` (alongside Turso + `local-json` fallback); updated `types.ts`, `schemas.ts`, `Dashboard.tsx`, `.env.example`; normalized Supabase URL origin | Live `/api/health` (`dbMode: "supabase"`, `sarvamConfigured: true`) & `/api/transactions` (14 seeded rows in Supabase) PASS; `lint` + `tsc` + `build` PASS | Init public GitHub repo, push Day 1 commit, deploy to Vercel with env vars, submit Leaderboard Update #1 (28/100 target) |
+| 2026-12-25 00:48 | Antigravity | Created public GitHub repo (`riturajthakur1/hisaabguard`, commit `fac09d8`), deployed to Vercel production (`https://hisaabguard.vercel.app`) with Supabase + Sarvam env vars | Browser host-verified `https://hisaabguard.vercel.app` HTTP 200, `Saaras + 105B live`, `supabase`, 14 seeded rows | Submit Leaderboard Update #1 on `sarvam.ai/year-end-hackathon` (28/100 target), then start Phase 2 (`Document AI` + `Sarvam Prism`) |

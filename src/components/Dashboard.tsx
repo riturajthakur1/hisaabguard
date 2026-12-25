@@ -6,6 +6,7 @@ import AppNav from "./AppNav";
 import BudgetEnvelopes from "./BudgetEnvelopes";
 import Ledger from "./Ledger";
 import ManualAddForm from "./ManualAddForm";
+import ResearchDrawer from "./ResearchDrawer";
 import SummaryCards from "./SummaryCards";
 import VoiceRecorder from "./VoiceRecorder";
 import type {
@@ -236,14 +237,18 @@ export default function Dashboard() {
         onRetry={loadLedger}
       />
 
+      {/* Research drawer */}
+      <ResearchDrawer />
+
       {/* Footer */}
       <footer className="mt-2 border-t border-line pt-4 text-xs text-ink-soft">
         <p>
-          Grounded in NPCI 2025–26 UPI velocity data and behavioral economics
-          (Prelec &amp; Loewenstein 1998, Thaler 1999, Gollwitzer 1999, Fogg
-          2009). Powered by{" "}
-          <span className="font-medium text-ink">Saaras (saaras:v4)</span> and{" "}
-          <span className="font-medium text-ink">Sarvam 105B</span>.
+          Powered by all 5 Sarvam AI products:{" "}
+          <span className="font-medium text-ink">Saaras (saaras:v4)</span>,{" "}
+          <span className="font-medium text-ink">Sarvam 105B</span>,{" "}
+          <span className="font-medium text-ink">Document AI</span>,{" "}
+          <span className="font-medium text-ink">Sarvam Prism</span>, and{" "}
+          <span className="font-medium text-ink">Bulbul (v4-flash)</span>.
         </p>
       </footer>
     </main>

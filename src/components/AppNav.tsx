@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Camera, Mic, ShieldAlert, Volume2 } from "lucide-react";
 
-export type NavTab = "speak" | "scan" | "impulse";
+export type NavTab = "speak" | "scan" | "impulse" | "briefing";
 
 interface AppNavProps {
   active: NavTab;
@@ -18,6 +18,7 @@ const ITEMS: Array<{
   { id: "speak", href: "/", label: "Speak", icon: Mic },
   { id: "scan", href: "/scan", label: "Scan Bill", icon: Camera },
   { id: "impulse", href: "/impulse", label: "Impulse Check", icon: ShieldAlert },
+  { id: "briefing", href: "/briefing", label: "Weekly Audio", icon: Volume2 },
 ];
 
 export default function AppNav({ active }: AppNavProps) {
@@ -44,17 +45,6 @@ export default function AppNav({ active }: AppNavProps) {
           </Link>
         );
       })}
-      <span
-        title="Phase 3 · Bulbul TTS weekly briefing"
-        aria-disabled="true"
-        className="inline-flex shrink-0 cursor-not-allowed items-center gap-1.5 rounded-full border border-dashed border-line bg-surface/70 px-3 py-2 text-xs font-medium text-ink-soft/80"
-      >
-        <Volume2 className="size-3.5" aria-hidden="true" />
-        <span>Weekly Audio</span>
-        <span className="rounded bg-paper px-1 py-0.5 font-mono text-[9px] uppercase tracking-wide text-ink-soft">
-          Day 3
-        </span>
-      </span>
     </nav>
   );
 }

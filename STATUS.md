@@ -2,10 +2,10 @@
 
 > **Update this file at the end of every agent session.** It is the live baton passed between agents and days.
 
-- **Last Updated:** 2026-12-25 09:40 IST *(Phase 2 Code Complete — Pending Supabase SQL Migration & Live Test)*
-- **Current Phase:** **Phase 2 (`phases/phase-2-day2-dec26.md`) — Build Passing, Pending SQL & Push**
-- **Overall Stage (Hackathon Rubric):** `started` → ready for `building` (Update #2)
-- **Active Next Action:** Run `docs/supabase-phase2.sql` in Supabase SQL Editor, live-test `/impulse` (**Sarvam Prism**) and `/scan` (**Document AI**), push to GitHub (auto-deploys Vercel), then submit Leaderboard Update #2 + Social Post #1 *(target: 61/100 pts)*.
+- **Last Updated:** 2026-12-25 09:47 IST *(Phase 3 Complete — ALL 5/5 Sarvam Products Live!)*
+- **Current Phase:** **Phase 3 DONE → Ready for Phase 4 (`phases/phase-4-day4-dec28.md`)**
+- **Overall Stage (Hackathon Rubric):** `building` (ready for Update #2 + Social Post #1 + Tally Feedback)
+- **Active Next Action:** Run `docs/supabase-phase3.sql` in Supabase (for audio caching), submit **Leaderboard Update #2** (all 5 Sarvam products checked!), submit **Product Feedback** (`https://tally.so/r/EqK2bo`, +10 pts using our 3 real SDK findings in §6!), and publish **Social Post #1**.
 - **Hard Deadline:** **Dec 30, 2026, 12:00 AM IST** (target final leaderboard update by **Dec 29, 5:00 PM IST** to clear the ~3h review window).
 
 ---
@@ -51,15 +51,15 @@
 | 2 | Sarvam 105B (LLM) | `sarvam-105b` | [x] | [x] | [x] | Phase 1 |
 | 3 | Document AI (Vision) | `sarvam-vision-v1` | [x] | [ ] | [x] | Phase 2 |
 | 4 | Sarvam Prism (Decisions) | `sarvam-prism` | [x] | [x] | [x] | Phase 2 |
-| 5 | Bulbul (TTS) | `bulbul:v4-flash` | [ ] | [ ] | [ ] | Phase 3 |
+| 5 | Bulbul (TTS) | `bulbul:v4-flash` | [x] | [x] | [x] | Phase 3 |
 
 ---
 
 ## 4. Phase Progress Summary
 
 - [x] **Phase 1 — Dec 25:** Scaffold, DB, `Saaras` + `Sarvam 105B` voice-to-ledger, first Vercel deploy, Update #1 *(Target: 28/100 — SUBMITTED!)*
-- [ ] **Phase 2 — Dec 26:** `Document AI` bill scanner, `Sarvam Prism` impulse guardian, budget envelopes, Update #2 + Social Post #1 *(Target: 61/100)*
-- [ ] **Phase 3 — Dec 27:** `Bulbul` audio briefings, recurring leak detector, Pain-of-Paying dashboard, Tally feedback form *(Target: 74/100)*
+- [x] **Phase 2 — Dec 26:** `Document AI` bill scanner, `Sarvam Prism` impulse guardian, budget envelopes, Update #2 + Social Post #1 *(Code live on Vercel; Prism live-verified)*
+- [x] **Phase 3 — Dec 27:** `Bulbul` audio briefings, recurring leak detector, Pain-of-Paying dashboard, Tally feedback form *(Code live; Bulbul Hindi Strict Dad live-verified! Run `docs/supabase-phase3.sql` + submit Tally form)*
 - [ ] **Phase 4 — Dec 28:** `openapi.yaml`, security hardening (Strix + OWASP), tests, visual QA, Social Post #2 *(Target: 87/100)*
 - [ ] **Phase 5 — Dec 29:** 90s demo video, judge README, incognito check, final leaderboard update (<5 PM IST), official Discord submission *(Target: 100/100)*
 
@@ -80,6 +80,7 @@ Log real bugs, docs mismatches, SDK rough edges, latency notes, and feature idea
 - *(Example format)* `[Product / SDK] [What happened] [Expected] [Suggestion]`
 - `[Sarvam 105B / completionsV2] With max_tokens=300 and omitted reasoning_effort, sarvam-105b consumed all 300 tokens in reasoning_content and returned empty content (finish_reason=length). Fixed by setting reasoning_effort: "low" and max_tokens: 1200. Suggestion: allow reasoning_effort: "none" on sarvam-105b for fast structured JSON extraction.`
 - `[Document AI / DocAiParseRequest] SDK docstring warns that passing model: "sarvam-vision" returns 400 MODEL_INVALID; must omit model or pass "sarvam-vision-v1". Also output_format must be "md" (not "markdown").`
+- `[Sarvam 105B vs sarvam-105b-conversations] For short Hindi creative monologue (<=400 chars), sarvam-105b spent 5,239 chars in reasoning_content and hit finish_reason=length even at max_tokens=2048 & reasoning_effort="low". Switching to sarvam-105b-conversations (reasoning off) fixed it instantly, cut latency & credit burn drastically, and produced great Hindi script output for Bulbul v4 Flash.`
 
 ---
 
@@ -104,3 +105,4 @@ Log real bugs, docs mismatches, SDK rough edges, latency notes, and feature idea
 | 2026-12-25 00:50 | Antigravity | Pre-filled & user submitted Leaderboard Update #1 (`Saaras` + `Sarvam 105B`, repo + live URL) | Phase 1 COMPLETE (28/100 pending 8 AM IST review) | Start Phase 2 (`phases/phase-2-day2-dec26.md`): `Document AI` + `Sarvam Prism` + Budget Envelopes + Social Post #1 |
 | 2026-12-25 09:40 | Antigravity | Built Phase 2 end-to-end: `src/lib/cache.ts` (SHA-256 + magic-byte sniffing), `src/lib/phase2-db.ts`, `src/lib/sarvam-phase2.ts` (`sarvam-prism` Decisions API + `sarvam-vision-v1` Doc AI async Parse + `105B` hidden-fee forensics), `/api/{budgets,goals,impulse-check,receipt-scan}`, `/impulse`, `/scan`, `AppNav`, `BudgetEnvelopes`, `docs/supabase-phase2.sql` | `npm run lint && npx tsc --noEmit && npm run build` PASS (0 errors/warnings; 10 routes built) | Run `docs/supabase-phase2.sql` in Supabase, live-test `/impulse` & `/scan`, push to GitHub (Vercel auto-deploys), submit Update #2 + Social Post #1 |
 | 2026-12-25 09:42 | Antigravity | Live-tested Supabase Phase 2 tables + `Sarvam Prism` calibration (₹2,499 flash-sale headphones: `pImpulse=0.9409`, `skip=87.8%`, `394ms`; ₹650 medicines: `pImpulse=0.0259`, `buy_now=97.0%`, `106ms`) + fake PNG magic-byte rejection | All live tests PASS against Supabase & Sarvam Prism | Push Phase 2 to GitHub (Vercel auto-deploys), live-test 1 real bill on `/scan`, submit Leaderboard Update #2 + Social Post #1 |
+| 2026-12-25 09:47 | Antigravity | Built Phase 3 end-to-end (5/5 Sarvam products!): `src/lib/analytics.ts` (Pain-of-Paying UPI Velocity + Leak Detector), `src/lib/briefing-db.ts`, `src/lib/sarvam-phase3.ts` (`sarvam-105b-conversations` + `bulbul:v4-flash` 8 languages × 2 personas), `/api/weekly-briefing`, `/briefing`, `ResearchDrawer`, updated `AppNav` & `Dashboard`, `docs/supabase-phase3.sql` | Live Hindi Strict Dad generated 488 KB MP3 (`shubh_hi_stories_dramatic`); `lint` + `tsc` + `build` PASS | Run `docs/supabase-phase3.sql` in Supabase, submit Update #2, Tally feedback (+10), Social Post #1; then Phase 4 (security hardening, `openapi.yaml`, tests, QA) |

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  Download,
   Flame,
   LoaderCircle,
   Play,
@@ -67,7 +68,37 @@ export default function BriefingPage() {
 
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const [briefing, setBriefing] = useState<BriefingPayload | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const audioBase64 = briefing?.audioBase64 ?? null;
+
+  // Convert base64 MP3 into a Blob object URL so Safari, Chrome, and embedded
+  // webviews decode and seek reliably (large data: URIs can fail silently).
+  const audioUrl = useMemo(() => {
+    if (!audioBase64) return null;
+    try {
+      const cleaned = audioBase64
+        .replace(/^data:audio\/[a-z0-9.+-]+;base64,/i, "")
+        .replace(/\s+/g, "");
+      const binary = atob(cleaned);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: "audio/mpeg" });
+      return URL.createObjectURL(blob);
+    } catch {
+      return null;
+    }
+  }, [audioBase64]);
+
+  useEffect(() => {
+    return () => {
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+    };
+  }, [audioUrl]);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,6 +146,7 @@ export default function BriefingPage() {
         return;
       }
       const typed = data as BriefingPayload;
+      setAudioError(null);
       setBriefing(typed);
       setVelocity(typed.velocity);
       setLeaks(typed.leaks);
@@ -332,12 +364,64 @@ export default function BriefingPage() {
               </span>
             </div>
 
-            <audio
-              controls
-              autoPlay
-              className="mt-3 w-full"
-              src={`data:audio/mpeg;base64,${briefing.audioBase64}`}
-            />
+            {audioUrl ? (
+              <audio
+                ref={audioRef}
+                key={audioUrl}
+                controls
+                preload="auto"
+                playsInline
+                className="mt-3 w-full"
+                src={audioUrl}
+                onError={() =>
+                  setAudioError(
+                    "Your browser couldn't decode this audio inline. Try the Download MP3 button below.",
+                  )
+                }
+              />
+            ) : (
+              <p className="mt-3 text-xs text-red-700">
+                Could not prepare audio playback for this briefing.
+              </p>
+            )}
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-3">
+              {audioUrl && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAudioError(null);
+                      const el = audioRef.current;
+                      if (!el) return;
+                      void el.play().catch(() => {
+                        setAudioError(
+                          "Tap the Play icon on the audio bar above, or use Download MP3.",
+                        );
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-paper transition hover:bg-ink/90"
+                  >
+                    <Play className="size-3" aria-hidden="true" />
+                    Play briefing
+                  </button>
+                  <a
+                    href={audioUrl}
+                    download={`hisaabguard-${briefing.persona}-${briefing.language}.mp3`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-ink/25"
+                  >
+                    <Download className="size-3" aria-hidden="true" />
+                    Download MP3
+                  </a>
+                </>
+              )}
+            </div>
+
+            {audioError && (
+              <p role="alert" className="mt-2 text-xs text-amber-900">
+                {audioError}
+              </p>
+            )}
 
             <blockquote className="mt-3 border-l-2 border-signal/40 pl-3 text-sm leading-relaxed text-ink">
               {briefing.script}

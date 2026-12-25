@@ -396,28 +396,40 @@
 
   function isBuyIntentTarget(el) {
     if (!el || !(el instanceof Element)) return null;
-    const candidate = el.closest(
-      '#buy-now-button, input[name="proceedToRetailCheckout"], button, a, input[type="submit"]',
-    );
-    if (!candidate) return null;
-    if (hostEl && (candidate === hostEl || hostEl.contains(candidate))) return null;
+    if (hostEl && (el === hostEl || hostEl.contains(el))) return null;
 
-    if (
-      candidate.id === "buy-now-button" ||
-      candidate.getAttribute("name") === "proceedToRetailCheckout"
-    ) {
-      return candidate;
+    // Amazon India renders #buy-now-button <input> alongside a visible span#submit.buy-now-announce
+    const amazonBuy = el.closest('#buy-now-button, #submit\\.buy-now, #submit\\.buy-now-announce, input[name="proceedToRetailCheckout"]');
+    if (amazonBuy) return amazonBuy;
+
+    const candidate = el.closest(
+      'button, a, input[type="submit"], [role="button"]',
+    );
+    if (candidate) {
+      const text = (
+        candidate.textContent ||
+        candidate.getAttribute("value") ||
+        candidate.getAttribute("aria-label") ||
+        ""
+      )
+        .replace(/\s+/g, " ")
+        .trim();
+      if (text && BUY_INTENT_RE.test(text)) {
+        return candidate;
+      }
     }
-    const text = (
-      candidate.textContent ||
-      candidate.getAttribute("value") ||
-      candidate.getAttribute("aria-label") ||
-      ""
-    )
-      .replace(/\s+/g, " ")
-      .trim();
-    if (text && BUY_INTENT_RE.test(text)) {
-      return candidate;
+
+    // Flipkart's redesigned UI uses plain <div> elements for "Buy now"
+    const directText = (el.textContent || "").replace(/\s+/g, " ").trim();
+    if (directText && BUY_INTENT_RE.test(directText)) {
+      return el;
+    }
+    const parent = el.parentElement;
+    if (parent && parent.children.length <= 2) {
+      const parentText = (parent.textContent || "").replace(/\s+/g, " ").trim();
+      if (parentText && BUY_INTENT_RE.test(parentText)) {
+        return parent;
+      }
     }
     return null;
   }

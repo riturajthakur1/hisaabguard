@@ -30,6 +30,22 @@
     return "";
   }
 
+  function findVisiblePriceInr() {
+    const candidates = document.querySelectorAll("div, span");
+    for (const el of candidates) {
+      if (el.children.length > 0) continue;
+      const t = (el.textContent || "").trim();
+      if (/^₹\s*[\d,]{2,9}(?:\.\d{1,2})?$/.test(t)) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const val = parseInr(t);
+          if (val >= 50) return val;
+        }
+      }
+    }
+    return 0;
+  }
+
   function detectCategory(merchant, title) {
     const t = `${merchant} ${title}`.toLowerCase();
     if (["swiggy", "zomato"].some((k) => t.includes(k))) return "Food & Delivery";
@@ -126,10 +142,11 @@
       const isCart = path.includes("/viewcart") || path.includes("/checkout");
       isShoppingIntent = isProduct || isCart;
       if (isProduct) {
-        itemName = firstText(["span.VU-ZEz", "h1.yhB1nd", "h1"]);
-        amountInr = parseInr(
-          firstText(["div.Nx9bqj.CxhGGd", "div._30jeq3._16Jk6d", "div[class*='Nx9bqj']"]),
-        );
+        itemName = firstText(["span.VU-ZEz", "h1.yhB1nd", "h1"]).replace(/\s*(?:\.{3}\s*)?more$/i, "").trim();
+        amountInr =
+          parseInr(
+            firstText(["div.Nx9bqj.CxhGGd", "div._30jeq3._16Jk6d", "div[class*='Nx9bqj']"]),
+          ) || findVisiblePriceInr();
       } else if (isCart) {
         itemName = firstText(["a.T2CNXf", "a[href*='/p/']"]) || "Flipkart Cart Checkout";
         const bodyMatch = (document.body?.innerText || "").match(/Total\s+Amount[\s\S]{0,40}₹\s*([\d,]+)/i);

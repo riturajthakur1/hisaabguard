@@ -59,10 +59,13 @@ const GLOW_CLASS: Record<ParentPersona, string> = {
 
 const SCENARIO_ICON = [Headphones, Smartphone, UtensilsCrossed] as const;
 
-// Hands-free VAD thresholds (tuned for phone/laptop mics)
-const VAD_SPEECH_RMS = 0.028;
-const VAD_SILENCE_RMS = 0.02;
-const VAD_SILENCE_MS = 1550;
+// Hands-free VAD thresholds (tuned for fast phone response)
+const VAD_SPEECH_RMS = 0.018;
+const VAD_SILENCE_RMS = 0.013;
+const VAD_SPEECH_MIN_MS = 80;
+const VAD_SILENCE_MS = 950;
+const VAD_TICK_MS = 40;
+const VAD_REARM_MS = 80;
 const VAD_MAX_RECORD_MS = 15000;
 
 export default function PapaPayHome() {
@@ -116,6 +119,8 @@ export default function PapaPayHome() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const micSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
   const vadTimerRef = useRef<number | null>(null);
   const maxStopTimerRef = useRef<number | null>(null);
   const rearmTimerRef = useRef<number | null>(null);
@@ -167,6 +172,13 @@ export default function PapaPayHome() {
       }
     }
     recorderRef.current = null;
+    try {
+      micSourceRef.current?.disconnect();
+    } catch {
+      // Ignore.
+    }
+    micSourceRef.current = null;
+    analyserRef.current = null;
     if (audioCtxRef.current) {
       void audioCtxRef.current.close().catch(() => undefined);
       audioCtxRef.current = null;
@@ -193,10 +205,7 @@ export default function PapaPayHome() {
     }
     recorderRef.current = null;
     chunksRef.current = [];
-    if (audioCtxRef.current) {
-      void audioCtxRef.current.close().catch(() => undefined);
-      audioCtxRef.current = null;
-    }
+    // Keep persistent AudioContext + micSource alive across turns for instant phone startup!
     setRecording(false);
     setSpeechDetected(false);
     setMicLevel(0);
@@ -219,10 +228,38 @@ export default function PapaPayHome() {
     }
   }, []);
 
-  // Pre-warm microphone stream inside user click gesture so hands-free starts seamlessly!
+  // Keep ONE persistent AudioContext + AnalyserNode warm across the entire call
+  const ensureAudioAnalyser = useCallback((stream: MediaStream): AnalyserNode | null => {
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
+        audioCtxRef.current = new AudioCtx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === "suspended") {
+        void ctx.resume().catch(() => undefined);
+      }
+      if (!micSourceRef.current || !analyserRef.current) {
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        micSourceRef.current = source;
+        analyserRef.current = analyser;
+      }
+      return analyserRef.current;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Pre-warm microphone stream + AudioContext inside user click gesture so hands-free starts instantly!
   const ensureMicStream = useCallback(async (): Promise<MediaStream | null> => {
     const existing = streamRef.current;
     if (existing && existing.getAudioTracks().some((t) => t.readyState === "live")) {
+      ensureAudioAnalyser(existing);
       return existing;
     }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
@@ -239,6 +276,7 @@ export default function PapaPayHome() {
         },
       });
       streamRef.current = stream;
+      ensureAudioAnalyser(stream);
       return stream;
     } catch {
       setMicMuted(true);
@@ -247,7 +285,7 @@ export default function PapaPayHome() {
       setError("Mic permission blocked — allow microphone or type your reply.");
       return null;
     }
-  }, []);
+  }, [ensureAudioAnalyser]);
 
   const submitAudioTurn = useCallback(
     async (sessionId: string, blob: Blob, mimeType: string) => {
@@ -331,10 +369,7 @@ export default function PapaPayHome() {
 
     recorder.onstop = () => {
       clearTimers();
-      if (audioCtxRef.current) {
-        void audioCtxRef.current.close().catch(() => undefined);
-        audioCtxRef.current = null;
-      }
+      // Keep persistent AudioContext warm for zero-lag next turn on phones
       setRecording(false);
       setSpeechDetected(false);
       setMicLevel(0);
@@ -345,23 +380,13 @@ export default function PapaPayHome() {
       void submitAudioTurn(capturedSessionId, blob, blobMime);
     };
 
-    // Setup Web Audio AnalyserNode for live level bar + automatic pause-to-send (VAD)
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new AudioCtx();
-      audioCtxRef.current = ctx;
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 512;
-      source.connect(analyser);
+    // Attach to the already-warm persistent AnalyserNode for instant VAD (<1ms overhead)
+    const analyser = ensureAudioAnalyser(stream);
+    if (analyser) {
       const data = new Float32Array(analyser.fftSize);
-
       let heardSpeech = false;
       let speechMs = 0;
       let silenceMs = 0;
-      const TICK_MS = 60;
 
       vadTimerRef.current = window.setInterval(() => {
         analyser.getFloatTimeDomainData(data);
@@ -370,18 +395,18 @@ export default function PapaPayHome() {
           sumSq += data[i] * data[i];
         }
         const rms = Math.sqrt(sumSq / data.length);
-        const normalized = Math.min(1, rms * 10);
+        const normalized = Math.min(1, rms * 11);
         setMicLevel(normalized);
 
         if (rms >= VAD_SPEECH_RMS) {
-          speechMs += TICK_MS;
+          speechMs += VAD_TICK_MS;
           silenceMs = 0;
-          if (!heardSpeech && speechMs >= 160) {
+          if (!heardSpeech && speechMs >= VAD_SPEECH_MIN_MS) {
             heardSpeech = true;
             setSpeechDetected(true);
           }
         } else if (heardSpeech && rms < VAD_SILENCE_RMS) {
-          silenceMs += TICK_MS;
+          silenceMs += VAD_TICK_MS;
           if (silenceMs >= VAD_SILENCE_MS) {
             clearTimers();
             if (recorder.state === "recording") {
@@ -389,17 +414,15 @@ export default function PapaPayHome() {
             }
           }
         }
-      }, TICK_MS);
-    } catch {
-      // If AudioContext unavailable, user still has the crisp "Send now" button + 15s cap.
+      }, VAD_TICK_MS);
     }
 
-    recorder.start(250);
+    recorder.start(100);
     setRecording(true);
     maxStopTimerRef.current = window.setTimeout(() => {
       if (recorder.state === "recording") recorder.stop();
     }, VAD_MAX_RECORD_MS);
-  }, [clearTimers, ensureMicStream, submitAudioTurn]);
+  }, [clearTimers, ensureAudioAnalyser, ensureMicStream, submitAudioTurn]);
 
   useEffect(() => {
     startListeningRef.current = startListening;
@@ -453,8 +476,15 @@ export default function PapaPayHome() {
       busyRef.current = true;
       setBusyLabel(`Calling ${PERSONA_META[persona].shortLabel}…`);
 
-      // Immediately unlock mic inside the user's click gesture so hands-free starts right after greeting!
+      // Immediately unlock mic & AudioContext inside the user's click gesture for zero-lag phone voice!
       void ensureMicStream();
+      if (audioRef.current) {
+        try {
+          audioRef.current.load();
+        } catch {
+          // Ignore.
+        }
+      }
 
       try {
         const res = await fetch("/api/courtroom", {
@@ -639,7 +669,7 @@ export default function PapaPayHome() {
   function handleParentAudioEnded() {
     setIsSpeaking(false);
     setAutoplayBlocked(false);
-    // Auto-arm hands-free mic 250ms after Papa finishes speaking!
+    // Auto-arm hands-free mic immediately (tiny 80ms gap) after parent finishes speaking!
     if (
       sessionRef.current?.verdict === "active" &&
       !micMutedRef.current &&
@@ -647,7 +677,7 @@ export default function PapaPayHome() {
     ) {
       rearmTimerRef.current = window.setTimeout(() => {
         void startListeningRef.current();
-      }, 260);
+      }, VAD_REARM_MS);
     }
   }
 

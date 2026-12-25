@@ -31,12 +31,17 @@ export function withWorkspaceCookie<T>(
   workspace: WorkspaceContext,
 ): NextResponse<T> {
   if (workspace.isNew) {
+    const isProd = process.env.NODE_ENV === "production";
     response.cookies.set({
       name: WORKSPACE_COOKIE,
       value: workspace.workspaceId,
       httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      // Production uses SameSite=None + Secure + Partitioned (CHIPS) so cookies work
+      // inside the PakkaLu extension iframe on amazon.in / flipkart.com while keeping
+      // strict per-origin workspace isolation (OWASP API1).
+      sameSite: isProd ? "none" : "lax",
+      secure: isProd,
+      ...(isProd ? { partitioned: true } : {}),
       path: "/",
       maxAge: LIMITS.workspaceCookieMaxAgeSeconds,
     });

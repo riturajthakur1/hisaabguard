@@ -30,7 +30,8 @@ interface ParsedProduct {
   category: Category;
   merchant: string | null;
   trapContext: string;
-  source: "sarvam-105b" | "heuristic";
+  priceFetched?: boolean;
+  source: "auto-fetch" | "sarvam-105b" | "heuristic";
 }
 
 function ShareTargetContent() {
@@ -48,6 +49,7 @@ function ShareTargetContent() {
   const [error, setError] = useState<string | null>(null);
 
   const [product, setProduct] = useState<ParsedProduct | null>(null);
+  const [botBlocked, setBotBlocked] = useState(false);
   const [itemName, setItemName] = useState("");
   const [amountStr, setAmountStr] = useState("");
   const [category, setCategory] = useState<Category>("Shopping");
@@ -69,8 +71,10 @@ function ShareTargetContent() {
         setError((data as { error?: string } | null)?.error ?? "Could not read product details.");
         return;
       }
-      const p = (data as { product: ParsedProduct }).product;
+      const parsedRes = data as { product: ParsedProduct; botBlocked?: boolean };
+      const p = parsedRes.product;
       setProduct(p);
+      setBotBlocked(Boolean(parsedRes.botBlocked));
       setItemName(p.itemName);
       setAmountStr(p.amountInr > 0 ? String(Math.round(p.amountInr)) : "");
       setCategory(p.category);
@@ -212,9 +216,21 @@ function ShareTargetContent() {
                 {product.merchant ?? "Shared Product"}
               </span>
               <span className="rounded-full bg-surface px-2 py-0.5 font-mono text-[10px] font-medium text-ink-soft">
-                {product.source === "sarvam-105b" ? "Sarvam 105B" : "Quick parse"}
+                {product.priceFetched
+                  ? "Price auto-fetched"
+                  : product.source === "sarvam-105b"
+                    ? "Sarvam 105B"
+                    : "Quick parse"}
               </span>
             </div>
+
+            {product.amountInr <= 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-950">
+                {botBlocked
+                  ? `${product.merchant ?? "This store"} blocked automated price lookup (CAPTCHA/bot-check) — enter the ₹ price once below or scan a screenshot in Trap X-Ray.`
+                  : "No ₹ price was found on that link — enter it once below or scan a screenshot in Trap X-Ray."}
+              </p>
+            )}
 
             <div className="grid grid-cols-2 gap-2.5">
               <label className="col-span-2 text-[11px] font-medium text-ink-soft">

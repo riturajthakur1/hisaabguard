@@ -903,9 +903,6 @@ export default function PapaPayHome() {
                 </>
               )}
             </button>
-            <p className="mt-2 text-[11px] text-ink-soft">
-              Hands-free mic · Mute anytime · No typing needed
-            </p>
 
             {error && (
               <p

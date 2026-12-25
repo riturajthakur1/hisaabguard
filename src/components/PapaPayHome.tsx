@@ -9,7 +9,6 @@ import {
   ChevronDown,
   Copy,
   Equal,
-  Gavel,
   Headphones,
   Keyboard,
   LoaderCircle,
@@ -29,6 +28,7 @@ import {
   Zap,
 } from "lucide-react";
 import IosMenuDrawer from "./IosMenuDrawer";
+import PakkaLoonLogo from "./PakkaLoonLogo";
 import PersonaAvatar from "./PersonaAvatar";
 import { CATEGORIES } from "@/lib/constants";
 import { DEMO_SCENARIOS, type DemoScenario } from "@/lib/emi-math";
@@ -476,7 +476,7 @@ export default function PapaPayHome() {
         setSession(typed.session);
         setLatestPrism(typed.prism);
       } catch {
-        setError("Network error — couldn't connect to PapaPay.");
+        setError("Network error — couldn't connect to PakkaLoon.");
         stopMicHardware();
       } finally {
         setBusy(false);
@@ -725,8 +725,8 @@ export default function PapaPayHome() {
     const label = PERSONA_META[session.persona].label;
     const text =
       session.verdict === "rejected"
-        ? `🚫 ${label} REJECTED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nSaved ${formatInr(session.amountSavedInr)} with PapaPay: https://hisaabguard.vercel.app`
-        : `✅ ${label} APPROVED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nTry PapaPay: https://hisaabguard.vercel.app`;
+        ? `🚫 ${label} REJECTED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nSaved ${formatInr(session.amountSavedInr)} with PakkaLoon: https://hisaabguard.vercel.app`
+        : `✅ ${label} APPROVED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nTry PakkaLoon: https://hisaabguard.vercel.app`;
     await navigator.clipboard.writeText(text).catch(() => undefined);
     setCopiedRoast(true);
     setTimeout(() => setCopiedRoast(false), 2500);
@@ -796,10 +796,10 @@ export default function PapaPayHome() {
           <Equal className="size-[18px]" aria-hidden="true" />
         </button>
 
-        <div className="inline-flex items-center gap-1.5">
-          <Gavel className="size-4 text-ink" aria-hidden="true" />
+        <div className="inline-flex items-center gap-2">
+          <PakkaLoonLogo size={22} className="text-ink" />
           <span className="font-serif text-[19px] font-semibold tracking-tight text-ink">
-            papapay
+            pakkaloon
           </span>
           {session && (
             <span className="ml-0.5 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">

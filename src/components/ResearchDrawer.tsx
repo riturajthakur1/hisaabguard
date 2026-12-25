@@ -7,7 +7,7 @@ const CITATIONS = [
   {
     title: "Ashraf, Karlan & Yin (2006, QJE) — 81% Commitment Savings Lift",
     detail:
-      "Behavioral commitment devices increased real savings balances by 81 percentage points in 12 months. PapaPay turns family accountability into a friction-smart commitment device.",
+      "Behavioral commitment devices increased real savings balances by 81 percentage points in 12 months. PakkaLoon turns family accountability into a friction-smart commitment device.",
   },
   {
     title: "NPCI / PIB (FY 2025–26) + Prelec & Loewenstein (1998)",
@@ -39,7 +39,7 @@ export default function ResearchDrawer() {
       >
         <span className="flex items-center gap-2">
           <BookOpen className="size-3.5 text-ink-soft" aria-hidden="true" />
-          Evidence &amp; behavioral science behind PapaPay
+          Evidence &amp; behavioral science behind PakkaLoon
         </span>
         <ChevronDown
           className={`size-4 text-ink-soft transition-transform ${open ? "rotate-180" : ""}`}

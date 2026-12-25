@@ -63,7 +63,7 @@ export default function VaultPage() {
 
   async function copyCard(s: CourtroomSession) {
     const label = PERSONA_META[s.persona].label;
-    const text = `🚫 ${label} REJECTED my ${formatInr(s.amountInr)} "${s.itemName}"!\n"${s.roastQuote}"\nSaved ${formatInr(s.amountSavedInr)} with PapaPay: https://hisaabguard.vercel.app`;
+    const text = `🚫 ${label} REJECTED my ${formatInr(s.amountInr)} "${s.itemName}"!\n"${s.roastQuote}"\nSaved ${formatInr(s.amountSavedInr)} with PakkaLoon: https://hisaabguard.vercel.app`;
     await navigator.clipboard.writeText(text).catch(() => undefined);
     setCopiedId(s.id);
     setTimeout(() => setCopiedId(null), 2000);

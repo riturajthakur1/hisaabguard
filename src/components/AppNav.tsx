@@ -23,7 +23,7 @@ const ITEMS: Array<{
 export default function AppNav({ active }: AppNavProps) {
   return (
     <nav
-      aria-label="PapaPay navigation"
+      aria-label="PakkaLoon navigation"
       className="flex items-center gap-2 overflow-x-auto pb-0.5"
     >
       {ITEMS.map(({ id, href, label, icon: Icon }) => {

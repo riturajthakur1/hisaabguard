@@ -6,7 +6,7 @@ export default function Home() {
     <Suspense
       fallback={
         <main className="mx-auto max-w-2xl px-4 py-12 text-sm text-ink-soft">
-          Loading PapaPay Courtroom…
+          Loading PakkaLoon Courtroom…
         </main>
       }
     >

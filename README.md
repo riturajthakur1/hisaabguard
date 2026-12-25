@@ -17,6 +17,16 @@
 
 ---
 
+## Screenshots
+
+| Home — Voice Courtroom Dialer | Inline EMI / Scan / Link Sheet | Papa's Vault & Custom Goals |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/home.png" alt="PakkaLoon Home" width="240" /> | <img src="docs/screenshots/emi-sheet.png" alt="PakkaLoon EMI Trap Sheet" width="240" /> | <img src="docs/screenshots/vault.png" alt="PakkaLoon Vault & Savings Goals" width="240" /> |
+
+*(Drop a screenshot of **Papa Peeks** running on Flipkart/Amazon in Chrome at `docs/screenshots/extension-peek.png` and it'll slot right in here!)*
+
+---
+
 ## Why Judges Love PakkaLoon
 
 Every budgeting app shows charts *after* you've already spent the money. **PakkaLoon** steps in **before** you tap Pay — using **all 5 Sarvam AI products** working together in one cohesive Indian consumer-protection loop:

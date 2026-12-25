@@ -1,0 +1,262 @@
+openapi: 3.1.0
+info:
+  title: HisaabGuard API
+  version: 0.4.0
+  description: >
+    Evidence-backed, vernacular Indian UPI, receipt, and impulse-spend guardian
+    powered by 5 Sarvam AI products (Saaras v4, Sarvam 105B / 105B Conversations,
+    Document AI sarvam-vision-v1, Sarvam Prism, Bulbul v4 Flash).
+    All routes enforce HttpOnly workspace cookie isolation (OWASP API1),
+    strict Zod allow-lists (API3), sliding-window IP rate limits & input caps (API4),
+    and magic-byte MIME sniffing / security headers (API8).
+servers:
+  - url: http://localhost:3000
+    description: Local dev server
+  - url: https://hisaabguard.vercel.app
+    description: Production Vercel deployment
+
+components:
+  securitySchemes:
+    workspaceCookie:
+      type: apiKey
+      in: cookie
+      name: hg_workspace_id
+      description: HttpOnly, SameSite=Lax random UUID issued automatically on first request.
+  schemas:
+    ApiError:
+      type: object
+      required: [error, code]
+      properties:
+        error: { type: string }
+        code: { type: string }
+        retryAfterSeconds: { type: integer }
+    Transaction:
+      type: object
+      required: [id, merchant, amountInr, category, paymentMode, source, spentAt, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        merchant: { type: string, maxLength: 80 }
+        amountInr: { type: number, minimum: 0.5, maximum: 10000000 }
+        category:
+          type: string
+          enum: [Food & Delivery, Groceries, Commute, Bills & Recharge, Shopping, Entertainment, Health, Chai & Snacks, Other]
+        paymentMode: { type: string, enum: [upi, cash, card, other] }
+        source: { type: string, enum: [seed, voice, manual, receipt] }
+        transcript: { type: [string, "null"] }
+        note: { type: [string, "null"] }
+        spentAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+
+paths:
+  /api/health:
+    get:
+      summary: Server, DB adapter, and Sarvam key configuration check
+      responses:
+        "200":
+          description: Healthy (never exposes secret values)
+
+  /api/transactions:
+    get:
+      summary: List workspace transactions and monthly IST summary
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Ledger rows + summary }
+        "500": { description: Database error }
+    post:
+      summary: Create a manual transaction (strict Zod allow-list, no mass assignment)
+      security: [{ workspaceCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [merchant, amountInr, category]
+              properties:
+                merchant: { type: string, minLength: 1, maxLength: 80 }
+                amountInr: { type: number, minimum: 0.5, maximum: 10000000 }
+                category: { type: string }
+                paymentMode: { type: string, enum: [upi, cash, card, other], default: upi }
+                note: { type: string, maxLength: 200 }
+                spentAt: { type: string, format: date-time }
+      responses:
+        "201": { description: Created }
+        "400": { description: Validation error }
+        "413": { description: Payload > 8 KB }
+    delete:
+      summary: Delete one transaction (?id=uuid) or clear workspace (?scope=all)
+      security: [{ workspaceCookie: [] }]
+      parameters:
+        - name: id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: scope
+          in: query
+          schema: { type: string, enum: [all] }
+      responses:
+        "200": { description: Deleted }
+        "400": { description: Invalid query }
+        "404": { description: Transaction not found in workspace (BOLA safe) }
+
+  /api/voice-log:
+    post:
+      summary: Saaras v4 STT + Sarvam 105B structured expense extraction
+      security: [{ workspaceCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio]
+              properties:
+                audio: { type: string, format: binary, description: Max 2 MB, <= 15s }
+                lang: { type: string, default: unknown }
+                durationMs: { type: number, maximum: 16000 }
+      responses:
+        "200": { description: Transcript + saved transactions }
+        "400": { description: Invalid MIME / form / duration }
+        "413": { description: Audio > 2 MB }
+        "429": { description: Rate limited (6 / 5 min / IP) }
+        "502": { description: Sarvam upstream failure }
+
+  /api/budgets:
+    get:
+      summary: Monthly category budget envelopes (Thaler mental accounting)
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Budget envelopes + utilization }
+    put:
+      summary: Upsert monthly category limit
+      security: [{ workspaceCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [category, monthlyLimitInr]
+              properties:
+                category: { type: string }
+                monthlyLimitInr: { type: number, exclusiveMinimum: 0, maximum: 100000000 }
+      responses:
+        "200": { description: Updated budget }
+        "400": { description: Validation error }
+
+  /api/goals:
+    get:
+      summary: List workspace savings goals + total saved via HisaabGuard
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Savings goals }
+    post:
+      summary: Create a savings goal
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "201": { description: Goal created }
+        "400": { description: Validation error }
+
+  /api/impulse-check:
+    get:
+      summary: List recent Sarvam Prism impulse checks + total saved
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: History + goal }
+    post:
+      summary: Run calibrated probability check via Sarvam Prism (/v2/systemone)
+      security: [{ workspaceCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [itemName, amountInr, category]
+              properties:
+                itemName: { type: string, minLength: 1, maxLength: 100 }
+                amountInr: { type: number, minimum: 0.5, maximum: 10000000 }
+                category: { type: string }
+                reason: { type: string, maxLength: 240 }
+      responses:
+        "200": { description: Calibrated probabilities, action, goal delay days, latencyMs }
+        "400": { description: Validation error }
+        "429": { description: Rate limited (20 / 5 min / IP) }
+    patch:
+      summary: Record user decision (bought / wait_24h / skipped) and bank savings
+      security: [{ workspaceCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id, decision]
+              properties:
+                id: { type: string, format: uuid }
+                decision: { type: string, enum: [bought, wait_24h, skipped] }
+      responses:
+        "200": { description: Decision saved + updated goal }
+        "404": { description: Check not found in workspace (BOLA safe) }
+
+  /api/receipt-scan:
+    get:
+      summary: List cached receipt scans OR poll an async Document AI job (?jobId=...)
+      security: [{ workspaceCookie: [] }]
+      parameters:
+        - name: jobId
+          in: query
+          schema: { type: string }
+        - name: fileHash
+          in: query
+          schema: { type: string }
+      responses:
+        "200": { description: Cached list or completed extraction }
+        "202": { description: Still processing }
+        "400": { description: Invalid jobId }
+    post:
+      summary: Upload bill/PDF (max 5 MB, magic-byte checked, SHA-256 cached) for Document AI + 105B hidden-fee forensics
+      security: [{ workspaceCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: JPG/PNG/WebP/PDF max 5 MB }
+                lang: { type: string, default: en-IN }
+      responses:
+        "200": { description: Completed extraction (live or cached) }
+        "202": { description: Async job started, poll GET with jobId }
+        "400": { description: Invalid MIME / magic bytes }
+        "413": { description: File > 5 MB }
+        "429": { description: Rate limited (8 / 5 min / IP) }
+
+  /api/weekly-briefing:
+    get:
+      summary: Pain-of-Paying UPI velocity score + silent leaks detected (0 credits)
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Velocity metrics + detected leaks }
+    post:
+      summary: Generate/return cached 25s spoken briefing (sarvam-105b-conversations + bulbul:v4-flash)
+      security: [{ workspaceCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                language: { type: string, enum: [hi-IN, en-IN, mr-IN, ta-IN, te-IN, bn-IN, kn-IN, pa-IN], default: hi-IN }
+                persona: { type: string, enum: [calm_coach, strict_dad], default: strict_dad }
+      responses:
+        "200": { description: Script + base64 MP3 + cached flag }
+        "400": { description: Validation error }
+        "429": { description: Rate limited (8 / 5 min / IP) }

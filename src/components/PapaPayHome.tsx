@@ -924,7 +924,7 @@ export default function PapaPayHome() {
             <p className="pp-fade-up pp-delay-1 mt-2 max-w-[295px] text-[13.5px] leading-relaxed text-ink-soft">
               {handoffLoading
                 ? "Loading exact caught fees & EMI math from your X-Ray scan."
-                : "Mic starts hands-free automatically — defend your purchase in 3 turns or it gets locked in your Vault."}
+                : "Mic starts hands-free automatically — defend your purchase in a quick voice call or it gets locked in your Vault."}
             </p>
 
             {/* 3-Persona Tactile Switcher with Real Portraits */}
@@ -1069,7 +1069,7 @@ export default function PapaPayHome() {
                     : "Tell what you're buying & ₹ price"}
                 </span>
                 <span className="shrink-0 font-mono text-[11px] text-ink-soft">
-                  Turn {Math.min(3, userTurns)}/3
+                  Turn {Math.min(5, userTurns)}/5
                 </span>
               </div>
               <div className="mt-2 flex items-center gap-2.5">

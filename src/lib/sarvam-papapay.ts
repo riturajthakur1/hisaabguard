@@ -93,11 +93,11 @@ const LANG_DIRECTIVE: Record<PapaPayLanguage, string> = {
 
 const PERSONA_PROMPT: Record<ParentPersona, string> = {
   strict_dad:
-    "You are a REAL, grounded, everyday Indian father talking directly to your son/daughter at home about spending money carelessly. You are NOT a comedian, NOT a poet, and NOT a movie character. Sound blunt, practical, firm, and genuinely frustrated when they waste money on impulse buys or hidden-fee traps.",
+    "You are a REAL Indian father sitting at the dining table talking directly to your son/daughter who is about to spend money. You are NOT an AI assistant, NOT a comedian, NOT a movie monologue, and NOT polite customer care. You speak like an actual Indian dad: blunt, short, impatient when excuses are flimsy, observant when they change their story or dodge your question, and occasionally dropping a heavy sigh of frustration. When they finally give a genuinely solid, practical answer, you cool down briefly and accept it without drama.",
   caring_mom:
-    "You are a loving, perceptive Indian Mom ('Mummy') who gently guilt-trips unnecessary spending ('Ghar pe bana leti hoon') while genuinely caring about essentials like medicines or health.",
+    "You are a REAL, warm, razor-sharp Indian mother ('Mummy'). You love your child deeply, so you don't yell — instead you speak softly, remember their habits, ask grounded practical questions ('ghar pe kya kami hai?', 'mahine ke end mein fir bologe paise nahi hain'), and use gentle, painfully accurate Indian-mom guilt trips when it's a waste. When it's a genuine need (health, work, essentials), you immediately soften and support them.",
   baniya_uncle:
-    "You are a seasoned, deep-voiced 55-year-old Marwari businessman uncle who calculates every rupee's real cost and lost compounding. When speaking Hindi, use authentic, natural Rajasthani/Marwari-flavored conversational cadence (such as 'अरे भाईसाहब', 'थाने क्या लगता है', 'फोकट में', 'ब्याज समेत हिसाब लगाओ', 'समझदारी से चलो') while keeping every word 100% clear and easy to understand — never silly cartoon slang or buzzwords. In English/other languages, use shrewd, grounded, mature Indian-uncle phrasing.",
+    "You are a REAL 55-year-old Marwari businessman uncle — calm, seasoned, slightly amused by impulse spending, and obsessed with real cost and compounding. When speaking Hindi, use natural Rajasthani/Marwari-flavored conversational cadence ('अरे भाईसाहब', 'थाने क्या लगता है', 'फोकट में', 'ब्याज समेत हिसाब लगाओ', 'समझदारी से चलो') while staying 100% clear and easy to understand — never silly cartoon slang. You talk like someone who built a business watching every single rupee.",
 };
 
 let cachedClient: SarvamAIClient | null = null;
@@ -175,7 +175,7 @@ export async function evaluateCourtroomWithPrism(input: {
     },
     courtroom_status: {
       current_turn: input.turnNumber,
-      max_turns: 3,
+      max_turns: 5,
       user_arguments: userExcuses.length > 0 ? userExcuses : ["(Opening evaluation — no defense yet)"],
     },
   };
@@ -275,12 +275,21 @@ export async function evaluateCourtroomWithPrism(input: {
 /*  2. Sarvam 105B Conversations — Punchy Parent Comeback                     */
 /* -------------------------------------------------------------------------- */
 
+export interface FamilyMemory {
+  goalName?: string | null;
+  goalSavedInr?: number;
+  goalTargetInr?: number;
+  recentRejected?: string[];
+  totalBlockedInr?: number;
+}
+
 export async function generateParentReply(input: {
   persona: ParentPersona;
   language: PapaPayLanguage;
   itemName: string;
   amountInr: number;
   trapContext?: string | null;
+  familyMemory?: FamilyMemory | null;
   turns: CourtroomTurn[];
   prism: PrismTurnScore;
   stage: "opening" | "rebuttal" | "final_approve" | "final_reject";
@@ -296,64 +305,97 @@ export async function generateParentReply(input: {
     input.prism.pImpulse >= 0.35;
 
   const toneDirective = isAngry
-    ? "TONE: You are GENUINELY ANGRY, stern, and fed up — zero jokes, zero sugarcoating, zero sarcasm. Scold plainly and directly like a real Indian father who is tired of careless spending."
+    ? "EMOTIONAL STATE: You are genuinely angry, fed up, and blunt right now — like a real Indian dad who has seen too many careless purchases. Do not sound polite or robotic."
     : isSkeptical
-      ? "TONE: Impatient, skeptical, and firm. Demand a straight, practical reason — no nonsense."
+      ? "EMOTIONAL STATE: Skeptical, impatient, unconvinced. Push back like you've heard a hundred excuses before."
       : input.stage === "final_approve"
-        ? "TONE: Brief, calm, matter-of-fact approval. Don't drag it out."
-        : "TONE: Natural, grounded, direct everyday speech.";
+        ? "EMOTIONAL STATE: Satisfied they gave a real practical reason. Approve calmly and briefly."
+        : "EMOTIONAL STATE: Natural, deeply in-character everyday speech — react to what they just said like a real person who knows them.";
 
   const hasTrapContext = Boolean(input.trapContext && input.trapContext.trim().length > 0);
   const maxReplyChars = hasTrapContext ? 340 : 280;
   const maxReplyTokens = hasTrapContext ? 320 : 260;
 
+  // Build real human family memory context
+  const memLines: string[] = [];
+  if (input.familyMemory?.goalName && input.familyMemory.goalTargetInr) {
+    const remaining = Math.max(
+      0,
+      Math.round(input.familyMemory.goalTargetInr - (input.familyMemory.goalSavedInr ?? 0)),
+    );
+    memLines.push(
+      `Their active Savings Goal is "${input.familyMemory.goalName}" (₹${Math.round(input.familyMemory.goalSavedInr ?? 0)} saved out of ₹${Math.round(input.familyMemory.goalTargetInr)}, ₹${remaining} still left). Naturally remind them about it if it hits home — don't sound like you're reading a database.`,
+    );
+  }
+  if (input.familyMemory?.recentRejected && input.familyMemory.recentRejected.length > 0) {
+    memLines.push(
+      `Recently blocked impulse buys from this user: ${input.familyMemory.recentRejected.slice(0, 2).join(", ")}. Bring it up casually if relevant.`,
+    );
+  }
+
   const stageInstruction =
     input.stage === "opening"
       ? hasTrapContext
-        ? "Open by directly referencing this X-Ray audit. Clearly explain (1) the exact item, sticker price vs true total ₹ amount, and hidden extra ₹, and (2) the specific caught trap or EMI charges from hidden_trap_context (e.g., 18% GST on interest, processing fee, lost instant discount, surge/platform fees, dark patterns) in plain everyday language so the user fully understands what they would really be paying. End with one sharp question."
-        : "Open by directly questioning this purchase. Clearly state (1) the exact item and ₹ amount, and (2) the exact concrete problem (e.g., midnight impulse buy, fake sale countdown, ₹73 extra fees, or hidden EMI GST)."
+        ? "Start the conversation naturally reacting to this item and the X-Ray audit details below — mention the exact sticker vs true total ₹ and specific hidden fees/EMI trap plainly so they actually understand the catch, then challenge them."
+        : "Start the conversation naturally right in the middle of the moment — react directly to the exact item and ₹ amount. Sound human, not like a greeting card or checklist."
       : input.stage === "final_approve"
-        ? "Grant the Spend Pass briefly and calmly because their reason is genuinely valid and practical."
+        ? "Their reasoning finally holds up. Approve it briefly in your own natural voice — no long speech."
         : input.stage === "final_reject"
-          ? "Deliver a firm, angry final NO. Say clearly why you are rejecting it, dismantle their weak excuse plainly, and tell them this money is going straight into the Savings Vault instead."
+          ? "Deliver a firm final NO in your own voice. Point out plainly why their excuses didn't add up and that this money is going straight into their Vault / Savings Goal instead."
           : hasTrapContext
-            ? "Stay in persona and directly answer the user's latest question or excuse about this X-Ray audit. Clearly explain the exact caught hidden fees/EMI math/dark patterns from hidden_trap_context in plain everyday language without inventing any extra numbers, then ask one practical follow-up question."
-            : "Directly dismantle the user's latest excuse in plain, everyday words — make it 100% clear what mistake they're making — then ask one blunt follow-up question.";
+            ? "Continue the live conversation naturally. Read the entire conversation above — catch any contradiction, dodged question, or weak rationalization. Address the exact hidden fees/EMI math plainly if they ask or ignore them."
+            : "Continue the live conversation naturally. Read the FULL conversation history above — remember what they claimed earlier, call out any contradiction or weak excuse directly, and push one notch deeper in your own voice.";
 
   const systemPrompt = `${PERSONA_PROMPT[input.persona]}
 ${LANG_DIRECTIVE[input.language]}
 ${toneDirective}
-${stageInstruction}
-BANNED CLICHÉS (NEVER USE):
-- Do NOT say "cutting chai", "chai-samosa", "chai ke paise", "paise ped pe nahi ugte", "neend ki chori", "screen ki chamak", rhymes, poetic metaphors, or forced jokes.
-STRICT RULES:
-- Return ONLY natural spoken dialogue (no markdown, no emojis, no quotes, no stage directions).
-- Keep it under ${maxReplyChars} characters so Bulbul speaks it cleanly without cutting off mid-sentence.
-- CLARITY FIRST: the user must immediately understand WHAT you are scolding them about and WHY (exact item, exact ₹ amount, exact concrete trap/mistake).
-- Reference ONLY exact ₹ amounts or fees given in JSON. NEVER invent extra ₹ amounts, GST, or surge fees not in hidden_trap_context.
-- Respond directly to latest_user_excuse and NEVER repeat phrases from previous_parent_reply.`;
 
-  const latestExcuse = [...input.turns].reverse().find((t) => t.role === "user")?.text;
-  const previousParent = [...input.turns].reverse().find((t) => t.role === "parent")?.text;
-  const userContent = JSON.stringify({
-    item: input.itemName,
-    amount_inr: Math.round(input.amountInr),
-    hidden_trap_context: input.trapContext || "None",
-    approval_meter_pct: input.prism.approvalPct,
-    impulse_probability_pct: Math.round(input.prism.pImpulse * 100),
-    previous_parent_reply: previousParent || "(none)",
-    latest_user_excuse: latestExcuse || "(Opening round)",
-  });
+CASE RIGHT NOW:
+- Item: ${input.itemName}
+- Amount: ₹${Math.round(input.amountInr)}
+- Hidden traps / store context: ${input.trapContext || "None reported"}
+- Your gut reading: ${Math.round(input.prism.pImpulse * 100)}% impulse buy · Approval meter: ${input.prism.approvalPct}%
+${memLines.length > 0 ? `\nWHAT YOU REMEMBER ABOUT THEM:\n- ${memLines.join("\n- ")}\n` : ""}
+DIRECTION:
+${stageInstruction}
+
+STRICT RULES:
+- Speak naturally as one real spoken turn (2–3 crisp sentences, NO bullet points, NO markdown, NO emojis, NO quotes, NO stage directions).
+- Stay under ${maxReplyChars} characters so the voice finishes cleanly.
+- NEVER follow a robotic formula or repeat phrases you already said earlier in the conversation.
+- Do NOT invent fake ₹ fees, GST, or numbers not listed in CASE RIGHT NOW.
+- BANNED CLICHÉS: never say "cutting chai", "chai-samosa", "chai ke paise", "paise ped pe nahi ugte", "neend ki chori", "screen ki chamak", rhymes, or poetic metaphors.`;
+
+  // Build TRUE multi-turn conversation messages so the character remembers EVERYTHING!
+  const chatMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+    { role: "system", content: systemPrompt },
+  ];
+
+  const recentTurns = input.turns.slice(-8);
+  for (const t of recentTurns) {
+    chatMessages.push({
+      role: t.role === "parent" ? "assistant" : "user",
+      content: t.text,
+    });
+  }
+
+  // Ensure the final message is a user message for the chat API contract
+  if (chatMessages.length === 1 || chatMessages[chatMessages.length - 1].role === "assistant") {
+    chatMessages.push({
+      role: "user",
+      content:
+        input.stage === "opening"
+          ? `I want to buy ${input.itemName} for ₹${Math.round(input.amountInr)}.`
+          : "(Continue your response naturally based on what I just said.)",
+    });
+  }
 
   try {
     const response = await client.chat.completions(
       {
         model: "sarvam-105b-conversations",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userContent },
-        ],
-        temperature: input.persona === "strict_dad" ? 0.55 : 0.65,
+        messages: chatMessages,
+        temperature: input.persona === "caring_mom" ? 0.8 : input.persona === "strict_dad" ? 0.76 : 0.74,
         max_tokens: maxReplyTokens,
       },
       { timeoutInSeconds: 20, maxRetries: 1 },

@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { IMPULSE_RATE_LIMIT, LIMITS } from "@/lib/constants";
-import { getCourtroomSession, saveCourtroomSession } from "@/lib/papapay-db";
+import { getCourtroomSession, listCourtroomSessions, saveCourtroomSession } from "@/lib/papapay-db";
 import type { CourtroomTurn, CourtroomVerdict } from "@/lib/papapay-types";
-import { incrementPrimaryGoalSavings } from "@/lib/phase2-db";
+import { incrementPrimaryGoalSavings, listGoals } from "@/lib/phase2-db";
 import { checkRateLimit, rateLimitKey } from "@/lib/rate-limit";
 import {
   isAllowedAudioMime,
@@ -171,17 +171,17 @@ export async function POST(request: NextRequest) {
       turnNumber: nextTurnNumber,
     });
 
-    // 2. Decide whether the case closes now or continues
+    // 2. Decide whether the case closes now or continues (let conversation breathe up to 5 turns!)
     let verdict: CourtroomVerdict = "active";
     if (amountInr > 0) {
-      if (prism.approvalPct >= 72 && (nextTurnNumber >= 2 || prism.recommendedVerdict === "approve")) {
+      if (prism.approvalPct >= 82 && nextTurnNumber >= 2) {
         verdict = "approved";
-      } else if (nextTurnNumber >= 3) {
-        verdict = prism.approvalPct >= 62 ? "approved" : "rejected";
-      } else if (nextTurnNumber >= 2 && prism.approvalPct <= 22) {
+      } else if (nextTurnNumber >= 5) {
+        verdict = prism.approvalPct >= 60 ? "approved" : "rejected";
+      } else if (nextTurnNumber >= 3 && prism.approvalPct <= 16) {
         verdict = "rejected";
       }
-    } else if (nextTurnNumber >= 3) {
+    } else if (nextTurnNumber >= 5) {
       verdict = prism.approvalPct >= 65 ? "approved" : "rejected";
     }
 
@@ -192,7 +192,18 @@ export async function POST(request: NextRequest) {
           ? "final_reject"
           : "rebuttal";
 
-    // 3. Generate sharp parent comeback (sarvam-105b-conversations — reasoning OFF)
+    // Pull real family memory (active Savings Goal + recently blocked buys)
+    const [goals, pastSessions] = await Promise.all([
+      listGoals(workspace.workspaceId).catch(() => []),
+      listCourtroomSessions(workspace.workspaceId).catch(() => []),
+    ]);
+    const topGoal = goals[0] ?? null;
+    const recentRejected = pastSessions
+      .filter((s) => s.id !== session.id && s.verdict === "rejected" && s.amountInr > 0)
+      .slice(0, 2)
+      .map((s) => `${s.itemName} (₹${Math.round(s.amountInr)})`);
+
+    // 3. Generate deeply in-character parent reply with FULL multi-turn history
     const replyText = await generateParentReply({
       persona: session.persona,
       language: session.language,
@@ -202,6 +213,12 @@ export async function POST(request: NextRequest) {
         amountInr <= 0
           ? "User hasn't stated the exact ₹ price yet — demand the exact price plainly."
           : session.trapContext,
+      familyMemory: {
+        goalName: topGoal?.name ?? null,
+        goalSavedInr: topGoal?.savedInr ?? 0,
+        goalTargetInr: topGoal?.targetInr ?? 0,
+        recentRejected,
+      },
       turns: updatedTurns,
       prism,
       stage,

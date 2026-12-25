@@ -187,12 +187,28 @@ export async function POST(request: NextRequest) {
         turnNumber: 0,
       });
 
+      const [goals, pastSessions] = await Promise.all([
+        listGoals(workspace.workspaceId).catch(() => []),
+        listCourtroomSessions(workspace.workspaceId).catch(() => []),
+      ]);
+      const topGoal = goals[0] ?? null;
+      const recentRejected = pastSessions
+        .filter((s) => s.verdict === "rejected" && s.amountInr > 0)
+        .slice(0, 2)
+        .map((s) => `${s.itemName} (₹${Math.round(s.amountInr)})`);
+
       openingText = await generateParentReply({
         persona: input.persona,
         language: input.language,
         itemName: resolvedItem,
         amountInr: resolvedAmount,
         trapContext: resolvedTrapContext,
+        familyMemory: {
+          goalName: topGoal?.name ?? null,
+          goalSavedInr: topGoal?.savedInr ?? 0,
+          goalTargetInr: topGoal?.targetInr ?? 0,
+          recentRejected,
+        },
         turns: [],
         prism,
         stage: "opening",

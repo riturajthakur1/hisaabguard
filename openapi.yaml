@@ -260,3 +260,45 @@ paths:
         "200": { description: Script + base64 MP3 + cached flag }
         "400": { description: Validation error }
         "429": { description: Rate limited (8 / 5 min / IP) }
+
+  /api/courtroom:
+    get:
+      summary: List PapaPay courtroom sessions, Vault saved total, and active savings goal
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Sessions + Vault rollup }
+    post:
+      summary: Start a 3-turn voice courtroom session (Prism baseline + 105B Conversations + Bulbul v4 Flash)
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "201": { description: Active courtroom session with opening MP3 audio }
+        "400": { description: Validation error }
+        "429": { description: Rate limited }
+
+  /api/courtroom/turn:
+    post:
+      summary: Submit voice (Saaras v4) or text excuse; returns Prism Approval Meter delta + parent MP3 rebuttal + verdict
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Updated session, transcript (if voice), prism score, and Bulbul MP3 }
+        "400": { description: Validation / MIME error }
+        "404": { description: Session not found in workspace (BOLA safe) }
+        "409": { description: Session already closed }
+        "413": { description: Audio > 2 MB }
+
+  /api/xray:
+    get:
+      summary: List X-Ray audits OR poll async Document AI job (?jobId=...)
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Audit list or completed audit }
+        "202": { description: Still processing }
+        "400": { description: Invalid jobId }
+    post:
+      summary: Audit No-Cost EMI (JSON) or Checkout Screenshot/PDF (multipart -> Document AI + 105B CCPA flags + Prism severity)
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Completed Trap X-Ray audit }
+        "202": { description: Async Document AI job started }
+        "400": { description: Validation / spoofed magic bytes }
+        "413": { description: File > 5 MB }

@@ -185,7 +185,7 @@ export default function BriefingPage() {
         </span>
       </header>
 
-      <AppNav active="briefing" />
+      <AppNav active="vault" />
 
       {/* Pain-of-Paying / UPI Velocity Meter */}
       <section className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">

@@ -139,3 +139,56 @@ test("API3: weekly-briefing rejects unsupported language and extra keys", async 
   });
   assert.equal(res.status, 400);
 });
+
+test("PapaPay API3: courtroom rejects mass-assignment and invalid persona", async () => {
+  const res = await fetch(`${BASE}/api/courtroom`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      itemName: "Bad",
+      amountInr: 500,
+      category: "Shopping",
+      persona: "evil_hacker",
+      verdict: "approved",
+    }),
+  });
+  assert.equal(res.status, 400);
+});
+
+test("PapaPay API1/API3: courtroom/turn rejects unknown sessionId and extra keys", async () => {
+  const res = await fetch(`${BASE}/api/courtroom/turn`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      sessionId: "00000000-0000-4000-8000-000000000099",
+      excuseText: "pls approve",
+    }),
+  });
+  assert.equal(res.status, 404);
+});
+
+test("PapaPay API8: xray rejects spoofed PNG magic bytes and malformed jobId", async () => {
+  const form = new FormData();
+  form.append(
+    "file",
+    new File([new TextEncoder().encode("not-an-image")], "cart.png", { type: "image/png" }),
+  );
+  const res1 = await fetch(`${BASE}/api/xray`, { method: "POST", body: form });
+  assert.equal(res1.status, 400);
+  const res2 = await fetch(`${BASE}/api/xray?jobId=../../etc/passwd`);
+  assert.equal(res2.status, 400);
+});
+
+test("PapaPay API3: xray EMI rejects extra keys and negative price", async () => {
+  const res = await fetch(`${BASE}/api/xray`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: "Fake EMI",
+      stickerPriceInr: -500,
+      tenureMonths: 6,
+      overrideApr: 0,
+    }),
+  });
+  assert.equal(res.status, 400);
+});

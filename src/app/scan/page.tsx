@@ -210,7 +210,7 @@ export default function ScanPage() {
         </span>
       </header>
 
-      <AppNav active="scan" />
+      <AppNav active="xray" />
 
       {/* Upload Panel */}
       <section className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">

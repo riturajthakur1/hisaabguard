@@ -13,10 +13,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "HisaabGuard — Voice-first UPI spend guardian",
+  title: "PapaPay — Convince Papa Before You Pay",
   description:
-    "Speak your expenses in Hinglish or any Indian language. Saaras transcribes, Sarvam 105B structures, and HisaabGuard keeps your UPI ledger honest.",
-  applicationName: "HisaabGuard",
+    "X-ray Indian checkout dark patterns & No-Cost EMI GST traps, then survive a live 3-turn Hinglish voice cross-examination with your Strict Indian Dad. Powered by 5 Sarvam AI products.",
+  applicationName: "PapaPay",
 };
 
 export const viewport: Viewport = {

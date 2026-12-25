@@ -5,29 +5,24 @@ import { BookOpen, ChevronDown } from "lucide-react";
 
 const CITATIONS = [
   {
-    title: "NPCI / PIB (FY 2025–26 · Oct–Nov 2026)",
+    title: "Ashraf, Karlan & Yin (2006, QJE) — 81% Commitment Savings Lift",
     detail:
-      "UPI crossed 24,162 crore txns/yr (₹314 lakh crore) and peaked at 25.46B/month in Oct 2026 (~₹1,260 avg ticket) — making micro-spending effortless.",
+      "Behavioral commitment devices increased real savings balances by 81 percentage points in 12 months. PapaPay turns family accountability into a friction-smart commitment device.",
   },
   {
-    title: "Prelec & Loewenstein (1998) — Pain of Paying",
+    title: "NPCI / PIB (FY 2025–26) + Prelec & Loewenstein (1998)",
     detail:
-      "Frictionless digital payments decouple consumption from cash loss. Our UPI Velocity Meter makes invisible small taps visible again.",
+      "UPI peaked at 25.46B txns/month (~₹1,260 avg ticket), erasing the 'pain of paying'. Facing a 3-turn Strict Indian Dad cross-examination restores conscious spending friction.",
   },
   {
-    title: "Thaler (1999) — Mental Accounting",
+    title: "CCPA India Dark Patterns Guidelines (2023–26)",
     detail:
-      "Category budget envelopes restore self-control where a single flat bank balance hides discretionary bleed.",
+      "Outlaws 13 deceptive UI patterns including drip pricing & basket sneaking (Zepto ₹7 lakh penalty; Swiggy, Zomato & Blinkit audits). Trap X-Ray flags them automatically & drafts NCH 1915 complaints.",
   },
   {
-    title: "Gollwitzer (1999) — Cooling-Off Friction",
+    title: "RBI Warnings — The \"No-Cost EMI\" 18% GST Trap",
     detail:
-      "A brief pre-purchase pause curbs impulse buys. Sarvam Prism (~100 ms warm) flags risk before you scan the QR.",
-  },
-  {
-    title: "Fogg (2009) — Behavior Model (B = MAP)",
-    detail:
-      "Manual trackers fail from high friction. 2-second Hinglish voice (Saaras) + bill photo scanning (Document AI) removes the barrier.",
+      "Banks still charge interest masked via upfront discount — consumers pay 18% GST on interest, processing fee + GST, and lose instant bank discounts.",
   },
 ] as const;
 
@@ -44,7 +39,7 @@ export default function ResearchDrawer() {
       >
         <span className="flex items-center gap-2">
           <BookOpen className="size-3.5 text-ink-soft" aria-hidden="true" />
-          Why this works — verified research &amp; 5 Sarvam products
+          Evidence &amp; behavioral science behind PapaPay
         </span>
         <ChevronDown
           className={`size-4 text-ink-soft transition-transform ${open ? "rotate-180" : ""}`}

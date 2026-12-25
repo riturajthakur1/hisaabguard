@@ -205,7 +205,7 @@ export default function Dashboard() {
       </header>
 
       {/* Action strip */}
-      <AppNav active="speak" />
+      <AppNav active="vault" />
 
       {/* Summary cards */}
       <SummaryCards summary={summary} loading={loading && !summary} />

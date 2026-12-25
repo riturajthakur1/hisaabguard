@@ -235,7 +235,7 @@ export default function ImpulsePage() {
         </span>
       </header>
 
-      <AppNav active="impulse" />
+      <AppNav active="courtroom" />
 
       {/* Money saved hero card + primary goal */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">

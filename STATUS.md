@@ -29,9 +29,9 @@
 
 | Category | Earned | Max | Status | Notes |
 |---|---|---|---|---|
-| Progress Stage (`started` 5 / `building` 15 / `shipped` 25) | 5 | 25 | Submitted (`started`) | Update #1 submitted Dec 25 00:50 IST (review starts 8:00 AM IST) |
-| Build with Sarvam (`10 pts × max 3 products`) | 30 | 30 | Submitted (5/3 cap!) | Update #2 submitted Dec 25 11:57 IST: `Saaras`, `Sarvam 105B`, `Document AI`, `Sarvam Prism`, `Bulbul` (pending review) |
-| Build Streak — Day 1 (Dec 25) | 3 | 3 | Pushed | Commit `fac09d8` pushed to public repo on Dec 25 IST (pending review) |
+| Progress Stage (`started` 5 / `building` 15 / `shipped` 25) | 15 | 25 | Confirmed (`building`) | Live on Vercel + public repo (add 90s demo video for `shipped` +10!) |
+| Build with Sarvam (`10 pts × max 3 products`) | 30 | 30 | Confirmed (MAX!) | All 5 live (`Saaras`, `105B`, `Document AI`, `Prism`, `Bulbul`) |
+| Build Streak — Day 1 (Dec 25) | 3 | 3 | Confirmed | Pushed to `riturajthakur1/pakkaloon` on Dec 25 IST |
 | Build Streak — Day 2 (Dec 26) | 0 | 3 | Pending | Commit + push on Dec 26 IST |
 | Build Streak — Day 3 (Dec 27) | 0 | 3 | Pending | Commit + push on Dec 27 IST |
 | Build Streak — Day 4 (Dec 28) | 0 | 3 | Pending | Commit + push on Dec 28 IST |
@@ -39,7 +39,7 @@
 | Social Post #1 (`@SarvamAI` `@SarvamForDevs` `#SarvamYearEndHackathon`) | 0 | 10 | Pending | Planned for Day 2 (Dec 26) |
 | Social Post #2 (demo clip/GIF) | 0 | 10 | Pending | Planned for Day 4 (Dec 28) |
 | Product Feedback (`https://tally.so/r/EqK2bo`, once) | 0 | 10 | Pending | Planned for Day 3 (Dec 27) |
-| **TOTAL** | **28** | **100** | **Submitted (Pending Review)** | Reviews start 8:00 AM IST; ~3h turnaround |
+| **TOTAL** | **48** | **100** | **Live on Leaderboard (#19)** | +52 pts left: `shipped` (+10), Streak Days 2–5 (+12), Tally (+10), Social #1 & #2 (+20) |
 
 ---
 

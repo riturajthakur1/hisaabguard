@@ -5,13 +5,14 @@ import Link from "next/link";
 import {
   Check,
   Copy,
+  Equal,
   Gavel,
   Lock,
   ShieldCheck,
   Target,
   Volume2,
 } from "lucide-react";
-import AppNav from "@/components/AppNav";
+import IosMenuDrawer from "@/components/IosMenuDrawer";
 import ResearchDrawer from "@/components/ResearchDrawer";
 import { formatInr } from "@/lib/format";
 import { PERSONA_META, type CourtroomSession } from "@/lib/papapay-types";
@@ -25,6 +26,7 @@ export default function VaultPage() {
   const [goal, setGoal] = useState<SavingsGoal | null>(null);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,26 +74,40 @@ export default function VaultPage() {
       : 0;
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-ink text-paper shadow-sm">
-              <Lock className="size-4" aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-                Papa&apos;s Vault
-              </h1>
-              <p className="text-xs text-ink-soft">
-                Real money protected from impulse buys &amp; dark-pattern traps.
-              </p>
-            </div>
-          </div>
-        </div>
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper sm:max-w-lg sm:shadow-[0_0_60px_-15px_rgba(17,19,24,0.12)]">
+      <div
+        aria-hidden="true"
+        className="pp-glow-uncle pointer-events-none fixed inset-x-0 bottom-0 h-[42vh]"
+      />
+
+      {/* iOS Floating Top Bar */}
+      <header className="sticky top-0 z-20 flex items-center justify-between bg-paper/85 px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xl">
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
+          className="pp-ios-circle flex size-10 items-center justify-center rounded-full text-ink transition active:scale-95"
+        >
+          <Equal className="size-[18px]" aria-hidden="true" />
+        </button>
+
+        <h1 className="text-[16px] font-semibold tracking-tight text-ink">
+          Papa&apos;s Vault
+        </h1>
+
+        <Link
+          href="/"
+          aria-label="Open Courtroom"
+          className="pp-ios-circle flex size-10 items-center justify-center rounded-full text-ink transition active:scale-95"
+        >
+          <Gavel className="size-4" aria-hidden="true" />
+        </Link>
       </header>
 
-      <AppNav active="vault" />
+      <main className="relative z-10 flex flex-1 flex-col gap-4 px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-2">
+        <p className="text-center text-xs text-ink-soft">
+          Real money protected from impulse buys &amp; dark-pattern traps.
+        </p>
 
       {/* Hero Stats */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -242,6 +258,8 @@ export default function VaultPage() {
       </section>
 
       <ResearchDrawer />
-    </main>
+      </main>
+      <IosMenuDrawer open={menuOpen} active="vault" onClose={() => setMenuOpen(false)} />
+    </div>
   );
 }

@@ -10,12 +10,14 @@ import {
   Camera,
   Check,
   Copy,
+  Equal,
   Gavel,
   LoaderCircle,
+  Lock,
   ScanSearch,
   Zap,
 } from "lucide-react";
-import AppNav from "@/components/AppNav";
+import IosMenuDrawer from "@/components/IosMenuDrawer";
 import { formatInr } from "@/lib/format";
 import {
   PAPAPAY_LANGUAGES,
@@ -62,6 +64,7 @@ export default function XrayPage() {
   const [cached, setCached] = useState(false);
   const [copiedComplaint, setCopiedComplaint] = useState(false);
   const [handoffLang, setHandoffLang] = useState<PapaPayLanguage>("hi-IN");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   async function runEmiAudit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -175,30 +178,40 @@ export default function XrayPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-ink text-paper shadow-sm">
-              <ScanSearch className="size-4" aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-                Trap X-Ray
-              </h1>
-              <p className="text-xs text-ink-soft">
-                Exposes CCPA Dark Patterns &amp; Indian &ldquo;No-Cost EMI&rdquo;
-                18% GST traps.
-              </p>
-            </div>
-          </div>
-        </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-violet-900">
-          Document AI + Prism
-        </span>
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper sm:max-w-lg sm:shadow-[0_0_60px_-15px_rgba(17,19,24,0.12)]">
+      <div
+        aria-hidden="true"
+        className="pp-glow-dad pointer-events-none fixed inset-x-0 bottom-0 h-[44vh]"
+      />
+
+      {/* iOS Floating Top Bar */}
+      <header className="sticky top-0 z-20 flex items-center justify-between bg-paper/85 px-4 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xl">
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
+          className="pp-ios-circle flex size-10 items-center justify-center rounded-full text-ink transition active:scale-95"
+        >
+          <Equal className="size-[18px]" aria-hidden="true" />
+        </button>
+
+        <h1 className="text-[16px] font-semibold tracking-tight text-ink">
+          Trap X-Ray
+        </h1>
+
+        <Link
+          href="/vault"
+          aria-label="Open Papa's Vault"
+          className="pp-ios-circle flex size-10 items-center justify-center rounded-full text-ink transition active:scale-95"
+        >
+          <Lock className="size-4" aria-hidden="true" />
+        </Link>
       </header>
 
-      <AppNav active="xray" />
+      <main className="relative z-10 flex flex-1 flex-col gap-4 px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-2">
+        <p className="text-center text-xs text-ink-soft">
+          Expose CCPA Dark Patterns &amp; &ldquo;No-Cost EMI&rdquo; 18% GST traps.
+        </p>
 
       {/* Mode Switch */}
       <div className="grid grid-cols-2 gap-2 rounded-2xl border border-line bg-surface p-1.5 shadow-sm">
@@ -518,7 +531,7 @@ export default function XrayPage() {
               <button
                 type="button"
                 onClick={() => void copyComplaint()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-paper px-4 py-2.5 text-xs font-semibold text-ink hover:border-ink/25"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-4 py-2.5 text-xs font-semibold text-ink hover:border-ink/25"
               >
                 {copiedComplaint ? (
                   <>
@@ -536,6 +549,8 @@ export default function XrayPage() {
           )}
         </section>
       )}
-    </main>
+      </main>
+      <IosMenuDrawer open={menuOpen} active="xray" onClose={() => setMenuOpen(false)} />
+    </div>
   );
 }

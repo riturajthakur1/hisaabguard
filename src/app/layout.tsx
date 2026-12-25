@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f4efe4",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -32,8 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en-IN"
       className={`${geistSans.variable} ${geistMono.variable} min-h-full antialiased`}
     >
-      <body className="min-h-dvh bg-paper font-sans text-ink">
-        <div aria-hidden="true" className="hg-backdrop pointer-events-none fixed inset-0 -z-10" />
+      <body className="min-h-dvh bg-paper font-sans text-ink overflow-x-hidden">
         {children}
       </body>
     </html>

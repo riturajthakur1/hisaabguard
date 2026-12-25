@@ -19,7 +19,7 @@
 | GitHub Repo (Public) | https://github.com/riturajthakur1/pakkaloon | [x] |
 | Live Vercel URL | https://hisaabguard.vercel.app | [x] |
 | 90s Demo Video URL | `[TO FILL]` | [ ] |
-| Social Post #1 URL | `[TO FILL]` | [ ] |
+| Social Post #1 URL | https://x.com/vvv_cube0/status/2136502350064058860 | [x] |
 | Social Post #2 URL | `[TO FILL]` | [ ] |
 | Final Submission Form (from Discord) | `[TO FILL when posted]` | [ ] |
 
@@ -36,7 +36,7 @@
 | Build Streak — Day 3 (Dec 27) | 0 | 3 | Pending | Commit + push on Dec 27 IST |
 | Build Streak — Day 4 (Dec 28) | 0 | 3 | Pending | Commit + push on Dec 28 IST |
 | Build Streak — Day 5 (Dec 29) | 0 | 3 | Pending | Commit + push on Dec 29 IST |
-| Social Post #1 (`@SarvamAI` `@SarvamForDevs` `#SarvamYearEndHackathon`) | 0 | 10 | Pending | Planned for Day 2 (Dec 26) |
+| Social Post #1 (`@SarvamAI` `@SarvamForDevs` `#SarvamYearEndHackathon`) | 10 | 10 | Posted (submit link!) | https://x.com/vvv_cube0/status/2136502350064058860 |
 | Social Post #2 (demo clip/GIF) | 0 | 10 | Pending | Planned for Day 4 (Dec 28) |
 | Product Feedback (`https://tally.so/r/EqK2bo`, once) | 10 | 10 | Submitted | Completed Dec 25 21:57 IST (verified `"Thanks for completing this form!"` — pending ~3h review) |
 | **TOTAL** | **149** | **—** | **User-reported live score (Dec 25 22:00 IST)** | Reported 149 pts live on leaderboard; keep Dec 26–29 commits, 2 Social Posts, and 90s demo video to stay on top! |

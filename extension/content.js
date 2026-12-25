@@ -563,7 +563,7 @@
             <iframe
               class="pk-iframe"
               data-el="iframe"
-              allow="microphone; autoplay; clipboard-write"
+              allow="microphone *; autoplay *; clipboard-write *"
               title="PakkaLu Voice Court"
             ></iframe>
           </div>

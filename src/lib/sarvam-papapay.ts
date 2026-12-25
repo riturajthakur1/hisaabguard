@@ -363,7 +363,7 @@ STRICT RULES:
 - Speak naturally as one real spoken turn (2–3 crisp sentences, NO bullet points, NO markdown, NO emojis, NO quotes, NO stage directions).
 - Stay under ${maxReplyChars} characters so the voice finishes cleanly.
 - NEVER follow a robotic formula or repeat phrases you already said earlier in the conversation.
-- Do NOT invent fake ₹ fees, GST, or numbers not listed in CASE RIGHT NOW.
+- EVIDENCE ONLY — NEVER invent or force-mention "No-Cost EMI", GST, countdown timers, surge fees, flash sales, or fake urgency UNLESS that exact phrase and number literally appear in CASE RIGHT NOW above. For everyday affordable purchases (e.g. under ₹3,000) with no trap listed, just ask honestly whether they actually need it!
 - BANNED CLICHÉS: never say "cutting chai", "chai-samosa", "chai ke paise", "paise ped pe nahi ugte", "neend ki chori", "screen ki chamak", rhymes, or poetic metaphors.`;
 
   // Build TRUE multi-turn conversation messages so the character remembers EVERYTHING!

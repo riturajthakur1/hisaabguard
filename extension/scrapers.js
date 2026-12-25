@@ -54,19 +54,72 @@
     return "Shopping";
   }
 
-  function scanVisibleTrapHints() {
-    const bodyText = (document.body?.innerText || "").slice(0, 18000);
+  function getEvidenceContainerText(merchant) {
+    // Strictly inspect the active product's own buy-box / price / availability block
+    // NEVER scan the entire 18KB document.body (which contains unrelated ads, footers & carousels).
+    if (merchant === "Amazon India") {
+      const nodes = [
+        "#corePriceDisplay_desktop_feature_div",
+        "#corePrice_feature_div",
+        "#availability",
+        "#dealBadge_feature_div",
+        "#desktop_qualifiedBuyBox",
+      ];
+      return nodes
+        .map((sel) => document.querySelector(sel)?.innerText || "")
+        .join(" \n ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 3500);
+    }
+    if (merchant === "Swiggy" || merchant === "Zomato" || merchant === "Zepto" || merchant === "Blinkit") {
+      return (document.body?.innerText || "").slice(0, 6000);
+    }
+    // Other stores: stay narrow around the main H1 / price region if available
+    const main = document.querySelector("main") || document.querySelector("[role='main']");
+    return (main?.innerText || "").slice(0, 3500);
+  }
+
+  function scanVisibleTrapHints(merchant, amountInr) {
+    const evidenceText = getEvidenceContainerText(merchant);
+    if (!evidenceText) return [];
     const hints = [];
-    if (/no[\s-]?cost\s+emi/i.test(bodyText)) {
-      hints.push("Page advertises 'No-Cost EMI' (watch for 18% GST on bank interest + processing fee + lost cash discount)");
+
+    // 1. No-Cost EMI — ONLY when item is >= ₹3,000 AND text explicitly appears inside the buy box
+    if (amountInr >= 3000) {
+      const emiMatch = evidenceText.match(/no[\s-]?cost\s+emi(?:\s+(?:available|starts?\s+at|from))?/i);
+      if (emiMatch) {
+        hints.push(`Buy box shows "${cleanText(emiMatch[0], 50)}" (check for 18% GST on bank interest + processing fee)`);
+      }
     }
-    if (/(only\s+\d+\s+left|hurry|limited\s+time\s+deal|deal\s+ends\s+in|lightning\s+deal)/i.test(bodyText)) {
-      hints.push("False urgency / countdown timer spotted on page");
+
+    // 2. Real countdown timer — require an ACTUAL hh:mm:ss or Xh Ym clock inside the buy box
+    const timerMatch = evidenceText.match(
+      /(?:ends?\s+in\s+)?\b(\d{1,2}\s*:\s*\d{2}\s*:\s*\d{2}|\d{1,2}\s*(?:h|hrs?|hours?)\s+\d{1,2}\s*(?:m|mins?|minutes?))\b/i,
+    );
+    if (timerMatch) {
+      hints.push(`Active countdown timer in buy box: "${cleanText(timerMatch[0], 40)}"`);
     }
-    const feeMatches = bodyText.match(/(?:handling|platform|surge|rain|small\s*cart|packaging|convenience)\s*(?:fee|charge)[^\n₹]{0,20}₹\s*\d+/gi);
+
+    // 3. Explicit low-stock message inside the product's own availability block
+    const stockMatch = evidenceText.match(/\bonly\s+(\d{1,2})\s+left\s+in\s+stock\b/i);
+    if (stockMatch) {
+      hints.push(`Stock notice on page: "${cleanText(stockMatch[0], 40)}"`);
+    }
+
+    // 4. Explicit extra checkout fees (only on quick-commerce/food or cart pages)
+    const feeMatches = evidenceText.match(
+      /(?:handling|platform|surge|rain|small\s*cart|packaging|convenience)\s*(?:fee|charge)[^\n₹]{0,20}₹\s*\d+/gi,
+    );
     if (feeMatches && feeMatches.length > 0) {
-      hints.push(`Extra checkout fees visible: ${feeMatches.slice(0, 3).map((m) => cleanText(m, 55)).join("; ")}`);
+      hints.push(
+        `Extra fees listed: ${feeMatches
+          .slice(0, 3)
+          .map((m) => cleanText(m, 55))
+          .join("; ")}`,
+      );
     }
+
     return hints;
   }
 
@@ -217,14 +270,12 @@
       return null;
     }
 
-    const trapHints = scanVisibleTrapHints();
+    const trapHints = scanVisibleTrapHints(merchant, amountInr);
     const category = detectCategory(merchant, itemName);
-    const trapContext = [
-      `Live from ${merchant} (${location.hostname})${amountInr > 0 ? ` — listed at ₹${amountInr}` : ""}.`,
-      ...trapHints,
-    ]
-      .join(" ")
-      .slice(0, 480);
+    const trapContext =
+      trapHints.length > 0
+        ? [`From ${merchant} (₹${amountInr}).`, ...trapHints].join(" ").slice(0, 480)
+        : `From ${merchant}${amountInr > 0 ? ` — listed at ₹${amountInr}` : ""}. No hidden fees, EMI offers, or countdown timers detected on this product.`;
 
     return {
       merchant,

@@ -282,10 +282,21 @@ export default function PapaPayHome() {
       ensureAudioAnalyser(stream);
       return stream;
     } catch {
+      const inIframe = (() => {
+        try {
+          return window.self !== window.top;
+        } catch {
+          return true;
+        }
+      })();
       setMicMuted(true);
       micMutedRef.current = true;
       setShowTyping(true);
-      setError("Mic permission blocked — allow microphone or type your reply.");
+      setError(
+        inIframe
+          ? "Chrome blocked mic inside this shopping page — tap '↗' (top right) to open the call window or type below."
+          : "Mic permission blocked — allow microphone or type your reply.",
+      );
       return null;
     }
   }, [ensureAudioAnalyser]);
@@ -712,6 +723,10 @@ export default function PapaPayHome() {
     if (!el || !lastParentTurn?.audioBase64) return;
     cancelCurrentRecording();
     setAutoplayBlocked(false);
+    // Warm the microphone inside this user click gesture too (crucial when opened from extension!)
+    if (!micMutedRef.current) {
+      void ensureMicStream();
+    }
     el.currentTime = 0;
     void el
       .play()

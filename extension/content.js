@@ -53,10 +53,13 @@
     },
   };
 
+  const DEFAULT_APP_BASE = "https://hisaabguard.vercel.app";
+
   let prefs = {
     enabled: true,
     persona: "strict_dad",
     language: "hi-IN",
+    appBaseUrl: DEFAULT_APP_BASE,
   };
   let currentProduct = null;
   let lastUrl = "";
@@ -64,9 +67,39 @@
   let shadowRoot = null;
   let pendingBuyElement = null;
   let isNudgeMode = false;
+  let isCallOpen = false;
   let replayingClick = false;
   const dismissedUrls = new Set();
   const bypassedUrls = new Set();
+
+  function sanitizeBaseUrl(raw) {
+    if (typeof raw !== "string") return DEFAULT_APP_BASE;
+    const trimmed = raw.trim().replace(/\/$/, "");
+    if (trimmed === "http://localhost:3000" || trimmed === DEFAULT_APP_BASE) {
+      return trimmed;
+    }
+    return DEFAULT_APP_BASE;
+  }
+
+  function buildCallUrl(pKey) {
+    const base = sanitizeBaseUrl(prefs.appBaseUrl);
+    const params = new URLSearchParams();
+    params.set("persona", pKey);
+    params.set("language", prefs.language || "hi-IN");
+    if (currentProduct?.itemName) {
+      params.set("item", String(currentProduct.itemName).slice(0, 120));
+    }
+    if (Number(currentProduct?.amountInr) > 0) {
+      params.set("amount", String(Math.round(Number(currentProduct.amountInr))));
+    }
+    if (currentProduct?.category) {
+      params.set("category", String(currentProduct.category));
+    }
+    if (currentProduct?.trapContext) {
+      params.set("trap", String(currentProduct.trapContext).slice(0, 500));
+    }
+    return `${base}/?${params.toString()}`;
+  }
 
   function formatInr(n) {
     if (!n || n <= 0) return "";
@@ -100,9 +133,127 @@
       .replace(/"/g, "&quot;");
   }
 
+  function renderInPageCall(pKey) {
+    const root = ensureHost();
+    if (!root || !currentProduct) return;
+    isCallOpen = true;
+    const meta = PERSONAS[pKey] || PERSONAS.strict_dad;
+    const logoUrl = chrome.runtime.getURL("assets/pakkaloon-logo.jpg");
+    const callUrl = buildCallUrl(pKey);
+
+    root.innerHTML = `
+      <style>
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "DM Sans", "Segoe UI", sans-serif; }
+        .pk-frame-wrap {
+          width: min(382px, calc(100vw - 24px));
+          height: min(660px, calc(100vh - 36px));
+          background: #FFFFFF;
+          border-radius: 26px;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          box-shadow: 0 24px 60px -12px rgba(24,24,27,0.34), 0 4px 16px rgba(24,24,27,0.12), 0 0 0 1px #E6E3DC;
+          animation: pk-expand 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @keyframes pk-expand {
+          from { opacity: 0; transform: translateY(20px) scale(0.95); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .pk-frame-bar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 9px 12px;
+          background: #FFFFFF;
+          border-bottom: 1px solid #E6E3DC;
+          flex-shrink: 0;
+        }
+        .pk-frame-title {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 12px;
+          font-weight: 700;
+          color: #18181B;
+        }
+        .pk-frame-title img { width: 16px; height: 16px; object-fit: contain; border-radius: 4px; }
+        .pk-dot { width: 7px; height: 7px; border-radius: 999px; background: #C11317; }
+        .pk-frame-actions { display: inline-flex; align-items: center; gap: 5px; }
+        .pk-icon-btn {
+          width: 26px;
+          height: 26px;
+          border-radius: 999px;
+          border: none;
+          background: #F6F5F2;
+          color: #5E5A54;
+          font-size: 14px;
+          line-height: 1;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .pk-icon-btn:hover { background: #E6E3DC; color: #18181B; }
+        .pk-iframe {
+          flex: 1;
+          width: 100%;
+          border: none;
+          background: #FFFFFF;
+        }
+      </style>
+      <div class="pk-frame-wrap">
+        <div class="pk-frame-bar">
+          <span class="pk-frame-title">
+            <img src="${logoUrl}" alt="PakkaLoon" />
+            <span>pakkaloon · ${escapeHtml(meta.shortLabel)}</span>
+            <span class="pk-dot"></span>
+          </span>
+          <span class="pk-frame-actions">
+            <button class="pk-icon-btn" data-action="minimize" title="Minimize" aria-label="Minimize">&minus;</button>
+            <button class="pk-icon-btn" data-action="popout" title="Open in floating window" aria-label="Pop out">&#8599;</button>
+            <button class="pk-icon-btn" data-action="close-call" title="Close" aria-label="Close">&times;</button>
+          </span>
+        </div>
+        <iframe
+          class="pk-iframe"
+          src="${escapeHtml(callUrl)}"
+          allow="microphone; autoplay; clipboard-write"
+          title="PakkaLoon Voice Court"
+        ></iframe>
+      </div>
+    `;
+
+    root.querySelector('[data-action="minimize"]')?.addEventListener("click", () => {
+      isCallOpen = false;
+      renderWidget({ nudge: false });
+    });
+
+    root.querySelector('[data-action="popout"]')?.addEventListener("click", () => {
+      chrome.runtime.sendMessage({
+        type: "OPEN_PAKKALOON_CALL",
+        persona: pKey,
+        language: prefs.language,
+        itemName: currentProduct.itemName,
+        amountInr: currentProduct.amountInr,
+        category: currentProduct.category,
+        trapContext: currentProduct.trapContext,
+      });
+    });
+
+    root.querySelector('[data-action="close-call"]')?.addEventListener("click", () => {
+      isCallOpen = false;
+      dismissedUrls.add(location.href);
+      removeWidget();
+    });
+  }
+
   function renderWidget(opts = {}) {
     if (!prefs.enabled || !currentProduct) {
+      isCallOpen = false;
       removeWidget();
+      return;
+    }
+    if (isCallOpen && !opts.nudge) {
       return;
     }
     isNudgeMode = Boolean(opts.nudge);
@@ -339,15 +490,7 @@
     });
 
     root.querySelector('[data-action="call"]')?.addEventListener("click", () => {
-      chrome.runtime.sendMessage({
-        type: "OPEN_PAKKALOON_CALL",
-        persona: pKey,
-        language: prefs.language,
-        itemName: currentProduct.itemName,
-        amountInr: currentProduct.amountInr,
-        category: currentProduct.category,
-        trapContext: currentProduct.trapContext,
-      });
+      renderInPageCall(pKey);
     });
 
     root.querySelector('[data-action="ignore"]')?.addEventListener("click", () => {
@@ -463,6 +606,7 @@
     if (changes.enabled) prefs.enabled = Boolean(changes.enabled.newValue);
     if (changes.persona) prefs.persona = changes.persona.newValue || "strict_dad";
     if (changes.language) prefs.language = changes.language.newValue || "hi-IN";
+    if (changes.appBaseUrl) prefs.appBaseUrl = changes.appBaseUrl.newValue || DEFAULT_APP_BASE;
     if (!prefs.enabled) {
       removeWidget();
     } else {
@@ -481,6 +625,7 @@
         lastUrl = location.href;
         pendingBuyElement = null;
         isNudgeMode = false;
+        isCallOpen = false;
         window.setTimeout(runScrape, 1000);
       }
     }, 1500);

@@ -60,9 +60,9 @@ export default function IosMenuDrawer({ open, active, onClose }: IosMenuDrawerPr
         type="button"
         aria-label="Close menu"
         onClick={onClose}
-        className="fixed inset-0 bg-ink/25 backdrop-blur-[2px] transition-opacity"
+        className="pp-backdrop-in fixed inset-0 bg-ink/25 backdrop-blur-[2px]"
       />
-      <aside className="relative z-10 flex h-full w-[min(82vw,310px)] flex-col bg-paper px-4 pb-6 pt-[max(1.25rem,env(safe-area-inset-top))] shadow-2xl">
+      <aside className="pp-drawer-in relative z-10 flex h-full w-[min(82vw,310px)] flex-col bg-paper px-4 pb-6 pt-[max(1.25rem,env(safe-area-inset-top))] shadow-2xl">
         <div className="flex items-center justify-between px-1 pb-4">
           <div>
             <p className="font-serif text-xl font-semibold tracking-tight text-ink">papapay</p>

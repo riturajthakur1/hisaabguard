@@ -59,12 +59,17 @@ export default function PersonaAvatar({
   className = "",
 }: PersonaAvatarProps) {
   const meta = AVATAR_FILES[persona];
-  const src = speaking ? meta.speaking : meta.idle;
+  const hasSeparateSpeaking = meta.speaking !== meta.idle;
   const shapeClass = variant === "arch" ? "pp-gateway-arch" : "rounded-full";
   const px = size === "xl" ? 144 : size === "lg" ? 112 : size === "md" ? 40 : 24;
+  const isIdleHero = variant === "arch" && !speaking && !listening && (size === "lg" || size === "xl");
 
   return (
-    <div className={`relative inline-flex items-center justify-center ${SIZE_CLASSES[size]} ${className}`}>
+    <div
+      className={`relative inline-flex items-center justify-center ${SIZE_CLASSES[size]} ${
+        isIdleHero ? "pp-float" : ""
+      } ${className}`}
+    >
       {(speaking || listening) && (size === "lg" || size === "xl") && (
         <>
           <span
@@ -83,7 +88,7 @@ export default function PersonaAvatar({
       )}
 
       <div
-        className={`relative h-full w-full overflow-hidden bg-white shadow-[0_12px_32px_-12px_rgba(24,24,27,0.22)] ring-2 ${shapeClass} ${
+        className={`relative h-full w-full overflow-hidden bg-white shadow-[0_12px_32px_-12px_rgba(24,24,27,0.22)] ring-2 transition-[box-shadow,transform,border-color] duration-300 ${shapeClass} ${
           listening
             ? "ring-[#293a18]"
             : speaking
@@ -92,13 +97,28 @@ export default function PersonaAvatar({
         }`}
       >
         <Image
-          src={src}
+          src={meta.idle}
           alt={meta.alt}
           width={px}
           height={px}
           priority={size === "lg" || size === "xl"}
-          className="h-full w-full object-cover object-top"
+          className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-200 ${
+            speaking && hasSeparateSpeaking ? "opacity-0" : "opacity-100"
+          }`}
         />
+        {hasSeparateSpeaking && (
+          <Image
+            src={meta.speaking}
+            alt={meta.alt}
+            width={px}
+            height={px}
+            priority={size === "lg" || size === "xl"}
+            aria-hidden="true"
+            className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-200 ${
+              speaking ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        )}
       </div>
     </div>
   );

@@ -182,7 +182,7 @@ export default function XrayPage() {
     <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper sm:max-w-lg sm:shadow-[0_0_60px_-15px_rgba(17,19,24,0.12)]">
       <div
         aria-hidden="true"
-        className="pp-glow-dad pointer-events-none fixed inset-x-0 bottom-0 h-[44vh]"
+        className="pp-glow-drift pp-glow-dad pointer-events-none fixed inset-x-0 bottom-0 h-[44vh]"
       />
 
       {/* iOS Floating Top Bar */}
@@ -390,7 +390,7 @@ export default function XrayPage() {
 
       {/* Audit Result */}
       {audit && (
-        <section className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
+        <section className="pp-fade-up rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <div className="flex flex-wrap items-center gap-2">

@@ -767,7 +767,7 @@ export default function PapaPayHome() {
       {/* Subtle persona-tinted ambient bottom glow */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed inset-x-0 bottom-0 h-[52vh] transition-all duration-700 ${GLOW_CLASS[activePersona]}`}
+        className={`pp-glow-drift pointer-events-none fixed inset-x-0 bottom-0 h-[52vh] transition-all duration-700 ${GLOW_CLASS[activePersona]}`}
       />
 
       {/* Hidden Audio Element (managed imperatively for reliable autoplay + auto-rearm) */}
@@ -831,7 +831,7 @@ export default function PapaPayHome() {
             </span>
 
             {/* Big Sarvam Gateway Arch Portrait Avatar */}
-            <div className="mt-5">
+            <div className="pp-pop mt-5">
               <PersonaAvatar
                 persona={activePersona}
                 size="xl"
@@ -839,19 +839,19 @@ export default function PapaPayHome() {
               />
             </div>
 
-            <h1 className="mt-5 font-serif text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-ink">
+            <h1 className="pp-fade-up pp-delay-1 mt-5 font-serif text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-ink">
               {handoffLoading
                 ? `Briefing ${activePersonaMeta.shortLabel}…`
                 : `Convince ${activePersonaMeta.shortLabel} before you pay.`}
             </h1>
-            <p className="mt-2 max-w-[295px] text-[13.5px] leading-relaxed text-ink-soft">
+            <p className="pp-fade-up pp-delay-1 mt-2 max-w-[295px] text-[13.5px] leading-relaxed text-ink-soft">
               {handoffLoading
                 ? "Loading exact caught fees & EMI math from your X-Ray scan."
                 : "Mic starts hands-free automatically — defend your purchase in 3 turns or it gets locked in your Vault."}
             </p>
 
             {/* 3-Persona Tactile Switcher with Real Portraits */}
-            <div className="mt-5 inline-flex items-center gap-1 rounded-full bg-surface p-1 ring-1 ring-line/80">
+            <div className="pp-fade-up pp-delay-2 mt-5 inline-flex items-center gap-1 rounded-full bg-surface p-1 ring-1 ring-line/80">
               {PARENT_PERSONAS.map((p) => {
                 const meta = PERSONA_META[p];
                 const selected = persona === p;
@@ -889,7 +889,7 @@ export default function PapaPayHome() {
               type="button"
               disabled={busy || handoffLoading}
               onClick={() => void launchCourt()}
-              className="mt-6 inline-flex w-full max-w-[280px] items-center justify-center gap-2.5 rounded-full bg-sarvam-forest px-7 py-4 text-[16px] font-semibold text-white shadow-[0_14px_30px_-10px_rgba(41,58,24,0.48)] transition hover:bg-[#1f2c12] active:scale-[0.98] disabled:opacity-65"
+              className="pp-fade-up pp-delay-3 mt-6 inline-flex w-full max-w-[280px] items-center justify-center gap-2.5 rounded-full bg-sarvam-forest px-7 py-4 text-[16px] font-semibold text-white shadow-[0_14px_30px_-10px_rgba(41,58,24,0.48)] transition-all duration-200 hover:scale-[1.02] hover:bg-[#1f2c12] active:scale-[0.97] disabled:opacity-65"
             >
               {busy || handoffLoading ? (
                 <>
@@ -919,7 +919,7 @@ export default function PapaPayHome() {
           </div>
 
           {/* Distinct PapaPay Tools & Quick Cases (NOT chatbot prompts) */}
-          <div className="mt-6 space-y-3">
+          <div className="pp-fade-up pp-delay-4 mt-6 space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
               <Link
                 href="/xray"
@@ -978,7 +978,7 @@ export default function PapaPayHome() {
         /* ================================================================= */
         /*  ACTIVE HANDS-FREE LIVE VOICE CALL COURTROOM                      */
         /* ================================================================= */
-        <main className="relative z-10 flex flex-1 flex-col justify-between px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
+        <main className="pp-fade-up relative z-10 flex flex-1 flex-col justify-between px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
           {/* Compact Case & Prism Approval Meter */}
           <div className="space-y-2.5">
             <div className="rounded-2xl bg-surface/90 px-3.5 py-2.5 ring-1 ring-line/60">
@@ -995,7 +995,7 @@ export default function PapaPayHome() {
               <div className="mt-2 flex items-center gap-2.5">
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-line/50">
                   <div
-                    className={`h-full rounded-full transition-all duration-500 ${meterColor}`}
+                    className={`pp-bar-spring h-full rounded-full ${meterColor}`}
                     style={{ width: `${approvalPct}%` }}
                   />
                 </div>
@@ -1090,7 +1090,10 @@ export default function PapaPayHome() {
 
             {/* Crystal-clear Live Subtitle Caption */}
             {lastParentTurn && (
-              <div className="mt-4 w-full rounded-3xl bg-white/95 px-4 py-3.5 text-left shadow-[0_6px_24px_-10px_rgba(17,19,24,0.1)] ring-1 ring-line/70">
+              <div
+                key={`${session.id}-${lastParentTurn.turnNumber}-${lastParentTurn.createdAt}`}
+                className="pp-caption-swap mt-4 w-full rounded-3xl bg-white/95 px-4 py-3.5 text-left shadow-[0_6px_24px_-10px_rgba(17,19,24,0.1)] ring-1 ring-line/70"
+              >
                 <p className="text-[15px] leading-[1.55] text-ink">
                   {lastParentTurn.text}
                 </p>
@@ -1163,7 +1166,7 @@ export default function PapaPayHome() {
 
           {/* Bottom Controls — Either Final Verdict Card OR Native Phone Call Controls */}
           {session.verdict !== "active" ? (
-            <div className="rounded-[28px] bg-white p-5 text-center shadow-[0_12px_36px_-10px_rgba(17,19,24,0.14)] ring-1 ring-line/70">
+            <div className="pp-pop rounded-[28px] bg-white p-5 text-center shadow-[0_12px_36px_-10px_rgba(17,19,24,0.14)] ring-1 ring-line/70">
               <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-surface">
                 {session.verdict === "approved" ? (
                   <ShieldCheck className="size-5 text-leaf" aria-hidden="true" />
@@ -1340,7 +1343,7 @@ export default function PapaPayHome() {
             type="button"
             aria-label="Close language picker"
             onClick={() => setLangSheetOpen(false)}
-            className="fixed inset-0 bg-ink/25 backdrop-blur-[2px]"
+            className="pp-backdrop-in fixed inset-0 bg-ink/25 backdrop-blur-[2px]"
           />
           <div className="pp-sheet-up pp-sheet-shadow relative z-10 w-full max-w-md rounded-t-[32px] bg-paper px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 sm:max-w-lg">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/15" aria-hidden="true" />

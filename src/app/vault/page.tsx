@@ -78,7 +78,7 @@ export default function VaultPage() {
     <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper sm:max-w-lg sm:shadow-[0_0_60px_-15px_rgba(17,19,24,0.12)]">
       <div
         aria-hidden="true"
-        className="pp-glow-uncle pointer-events-none fixed inset-x-0 bottom-0 h-[42vh]"
+        className="pp-glow-drift pp-glow-uncle pointer-events-none fixed inset-x-0 bottom-0 h-[42vh]"
       />
 
       {/* iOS Floating Top Bar */}
@@ -111,7 +111,7 @@ export default function VaultPage() {
         </p>
 
       {/* Hero Stats */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <section className="pp-fade-up grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="relative overflow-hidden rounded-3xl bg-sarvam-forest p-5 text-paper shadow-sm">
           <div className="relative">
             <p className="text-xs uppercase tracking-wide text-paper/75">

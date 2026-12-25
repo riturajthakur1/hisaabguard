@@ -303,14 +303,22 @@ export async function generateParentReply(input: {
         ? "TONE: Brief, calm, matter-of-fact approval. Don't drag it out."
         : "TONE: Natural, grounded, direct everyday speech.";
 
+  const hasTrapContext = Boolean(input.trapContext && input.trapContext.trim().length > 0);
+  const maxReplyChars = hasTrapContext ? 340 : 280;
+  const maxReplyTokens = hasTrapContext ? 320 : 260;
+
   const stageInstruction =
     input.stage === "opening"
-      ? "Open by directly questioning this purchase. Clearly state (1) the exact item and ₹ amount, and (2) the exact concrete problem (e.g., midnight impulse buy, fake sale countdown, ₹73 extra fees, or hidden EMI GST)."
+      ? hasTrapContext
+        ? "Open by directly referencing this X-Ray audit. Clearly explain (1) the exact item, sticker price vs true total ₹ amount, and hidden extra ₹, and (2) the specific caught trap or EMI charges from hidden_trap_context (e.g., 18% GST on interest, processing fee, lost instant discount, surge/platform fees, dark patterns) in plain everyday language so the user fully understands what they would really be paying. End with one sharp question."
+        : "Open by directly questioning this purchase. Clearly state (1) the exact item and ₹ amount, and (2) the exact concrete problem (e.g., midnight impulse buy, fake sale countdown, ₹73 extra fees, or hidden EMI GST)."
       : input.stage === "final_approve"
         ? "Grant the Spend Pass briefly and calmly because their reason is genuinely valid and practical."
         : input.stage === "final_reject"
           ? "Deliver a firm, angry final NO. Say clearly why you are rejecting it, dismantle their weak excuse plainly, and tell them this money is going straight into the Savings Vault instead."
-          : "Directly dismantle the user's latest excuse in plain, everyday words — make it 100% clear what mistake they're making — then ask one blunt follow-up question.";
+          : hasTrapContext
+            ? "Stay in persona and directly answer the user's latest question or excuse about this X-Ray audit. Clearly explain the exact caught hidden fees/EMI math/dark patterns from hidden_trap_context in plain everyday language without inventing any extra numbers, then ask one practical follow-up question."
+            : "Directly dismantle the user's latest excuse in plain, everyday words — make it 100% clear what mistake they're making — then ask one blunt follow-up question.";
 
   const systemPrompt = `${PERSONA_PROMPT[input.persona]}
 ${LANG_DIRECTIVE[input.language]}
@@ -320,7 +328,7 @@ BANNED CLICHÉS (NEVER USE):
 - Do NOT say "cutting chai", "chai-samosa", "chai ke paise", "paise ped pe nahi ugte", "neend ki chori", "screen ki chamak", rhymes, poetic metaphors, or forced jokes.
 STRICT RULES:
 - Return ONLY natural spoken dialogue (no markdown, no emojis, no quotes, no stage directions).
-- Keep it under 300 characters so Bulbul speaks it cleanly in ~15 seconds.
+- Keep it under ${maxReplyChars} characters so Bulbul speaks it cleanly without cutting off mid-sentence.
 - CLARITY FIRST: the user must immediately understand WHAT you are scolding them about and WHY (exact item, exact ₹ amount, exact concrete trap/mistake).
 - Reference ONLY exact ₹ amounts or fees given in JSON. NEVER invent extra ₹ amounts, GST, or surge fees not in hidden_trap_context.
 - Respond directly to latest_user_excuse and NEVER repeat phrases from previous_parent_reply.`;
@@ -346,15 +354,27 @@ STRICT RULES:
           { role: "user", content: userContent },
         ],
         temperature: input.persona === "strict_dad" ? 0.55 : 0.65,
-        max_tokens: 260,
+        max_tokens: maxReplyTokens,
       },
       { timeoutInSeconds: 20, maxRetries: 1 },
     );
 
-    const text = (response.choices?.[0]?.message?.content ?? "")
+    const rawText = (response.choices?.[0]?.message?.content ?? "")
       .replace(/[*_`#"]/g, "")
-      .trim()
-      .slice(0, 360);
+      .trim();
+
+    // Trim at the last complete sentence if the model ran slightly over Bulbul's 440-char cap.
+    let text = rawText;
+    if (text.length > 440) {
+      const slice = text.slice(0, 440);
+      const lastEnd = Math.max(
+        slice.lastIndexOf("।"),
+        slice.lastIndexOf("?"),
+        slice.lastIndexOf("!"),
+        slice.lastIndexOf("."),
+      );
+      text = lastEnd > 120 ? slice.slice(0, lastEnd + 1).trim() : slice.trim();
+    }
 
     if (!text) {
       throw new SarvamServiceError(
@@ -387,7 +407,7 @@ export async function synthesizeParentVoice(input: {
   try {
     const response = await client.textToSpeech.convert(
       {
-        text: input.text.slice(0, 420),
+        text: input.text.slice(0, 440),
         language_code: input.language,
         model: "bulbul:v4-flash",
         speaker,

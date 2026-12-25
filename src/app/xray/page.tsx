@@ -17,7 +17,14 @@ import {
 } from "lucide-react";
 import AppNav from "@/components/AppNav";
 import { formatInr } from "@/lib/format";
-import type { TrapSeverity, XrayAudit } from "@/lib/papapay-types";
+import {
+  PAPAPAY_LANGUAGES,
+  PARENT_PERSONAS,
+  PERSONA_META,
+  type PapaPayLanguage,
+  type TrapSeverity,
+  type XrayAudit,
+} from "@/lib/papapay-types";
 
 const SEVERITY_META: Record<TrapSeverity, { label: string; badge: string }> = {
   clean: {
@@ -54,6 +61,7 @@ export default function XrayPage() {
   const [audit, setAudit] = useState<XrayAudit | null>(null);
   const [cached, setCached] = useState(false);
   const [copiedComplaint, setCopiedComplaint] = useState(false);
+  const [handoffLang, setHandoffLang] = useState<PapaPayLanguage>("hi-IN");
 
   async function runEmiAudit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -156,11 +164,15 @@ export default function XrayPage() {
     setTimeout(() => setCopiedComplaint(false), 2500);
   }
 
-  const courtroomUrl = audit
-    ? `/?item=${encodeURIComponent(audit.title)}&amount=${encodeURIComponent(String(Math.round(audit.trueTotalInr)))}&category=Shopping&trap=${encodeURIComponent(
-        `Trap X-Ray flagged ${SEVERITY_META[audit.trapSeverity].label}: ₹${Math.round(audit.hiddenExtraInr)} hidden extra cost (sticker ₹${Math.round(audit.stickerPriceInr)} -> true total ₹${Math.round(audit.trueTotalInr)}).`,
-      )}`
-    : "/";
+  function courtroomHrefFor(personaId: (typeof PARENT_PERSONAS)[number]): string {
+    if (!audit) return "/";
+    const params = new URLSearchParams({
+      xrayId: audit.id,
+      persona: personaId,
+      language: handoffLang,
+    });
+    return `/?${params.toString()}`;
+  }
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
@@ -451,18 +463,58 @@ export default function XrayPage() {
             </ul>
           )}
 
-          {/* Actions */}
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link
-              href={courtroomUrl}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-signal px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-signal-ink"
-            >
-              <Gavel className="size-3.5" aria-hidden="true" />
-              Take to Papa&apos;s Courtroom
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </Link>
+          {/* Actions — Full-Context Handoff to Courtroom */}
+          <div className="mt-5 rounded-xl border border-line bg-paper/70 p-3.5 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Gavel className="size-4 text-signal" aria-hidden="true" />
+                <h3 className="text-xs font-semibold text-ink sm:text-sm">
+                  Discuss this X-Ray in Courtroom
+                </h3>
+              </div>
+              <select
+                aria-label="Courtroom language"
+                value={handoffLang}
+                onChange={(e) => setHandoffLang(e.target.value as PapaPayLanguage)}
+                className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink outline-none focus:border-signal"
+              >
+                {PAPAPAY_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="mt-1 text-[11px] text-ink-soft">
+              Carries the exact sticker price, hidden fees, EMI math &amp; dark
+              patterns straight into your voice call so they can break it down
+              with you.
+            </p>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {PARENT_PERSONAS.map((personaId) => {
+                const meta = PERSONA_META[personaId];
+                const isPrimary = personaId === "strict_dad";
+                return (
+                  <Link
+                    key={personaId}
+                    href={courtroomHrefFor(personaId)}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+                      isPrimary
+                        ? "bg-signal text-white shadow-sm hover:bg-signal-ink"
+                        : "border border-line bg-surface text-ink hover:border-signal/60 hover:text-signal-ink"
+                    }`}
+                  >
+                    <span aria-hidden="true">{meta.emoji}</span>
+                    <span>Talk to {meta.shortLabel}</span>
+                    <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
 
-            {audit.complaintDraft && (
+          {audit.complaintDraft && (
+            <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => void copyComplaint()}
@@ -480,8 +532,8 @@ export default function XrayPage() {
                   </>
                 )}
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </section>
       )}
     </main>

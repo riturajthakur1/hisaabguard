@@ -283,6 +283,31 @@ export async function saveCourtroomSession(
 /*  X-Ray Audits CRUD                                                         */
 /* -------------------------------------------------------------------------- */
 
+export async function getXrayAudit(
+  workspaceId: string,
+  auditId: string,
+): Promise<XrayAudit | null> {
+  if (shouldUseSupabase()) {
+    const client = getSupabaseClient()!;
+    const { data, error } = await client
+      .from("xray_audits")
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .eq("id", auditId)
+      .maybeSingle();
+
+    if (!error) {
+      return data ? mapAuditRow(data as Record<string, unknown>) : null;
+    }
+    console.warn(`[papapay-db] Supabase xray get fallback: ${error.message}`);
+  }
+
+  return withJson(async () => {
+    const state = await readJson();
+    return (state.audits[workspaceId] ?? []).find((a) => a.id === auditId) ?? null;
+  });
+}
+
 export async function findXrayByHash(
   workspaceId: string,
   fileHash: string,

@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { CATEGORIES, IMPULSE_RATE_LIMIT } from "@/lib/constants";
-import { listCourtroomSessions, saveCourtroomSession } from "@/lib/papapay-db";
+import { getXrayAudit, listCourtroomSessions, saveCourtroomSession } from "@/lib/papapay-db";
 import {
   PAPAPAY_LANGUAGES,
   PARENT_PERSONAS,
   type CourtroomSession,
   type CourtroomTurn,
   type PapaPayLanguage,
+  type XrayAudit,
 } from "@/lib/papapay-types";
 import { listGoals } from "@/lib/phase2-db";
 import { checkRateLimit, rateLimitKey } from "@/lib/rate-limit";
@@ -29,14 +30,39 @@ const LANG_CODES = PAPAPAY_LANGUAGES.map((l) => l.code) as [
 
 const startCourtroomSchema = z
   .strictObject({
+    xrayId: z.uuid("Invalid xrayId").optional(),
     itemName: z.string().trim().min(1).max(120).optional(),
     amountInr: z.number().finite().positive().max(10_000_000).optional(),
     category: z.enum(CATEGORIES).optional(),
     persona: z.enum(PARENT_PERSONAS).default("strict_dad"),
     language: z.enum(LANG_CODES).default("hi-IN"),
-    trapContext: z.string().trim().max(500).optional(),
+    trapContext: z.string().trim().max(1500).optional(),
   })
   .strict();
+
+function buildXrayTrapContext(audit: XrayAudit): string {
+  const lines: string[] = [
+    `Trap X-Ray Audit (${audit.mode === "emi" ? "No-Cost EMI Math" : "Checkout Screenshot Scan"}) — Severity: ${audit.trapSeverity}`,
+    `Item: ${audit.title}`,
+    `Sticker price: ₹${Math.round(audit.stickerPriceInr)} | Hidden extra cost: +₹${Math.round(audit.hiddenExtraInr)} | True total: ₹${Math.round(audit.trueTotalInr)}`,
+  ];
+
+  if (audit.mode === "emi" && audit.emiBreakdown) {
+    const e = audit.emiBreakdown;
+    lines.push(
+      `EMI Breakdown: ${e.tenureMonths} mo @ ${e.annualInterestPct}% p.a. | Monthly EMI ₹${Math.round(e.monthlyEmiInr)} | Bank interest ₹${Math.round(e.totalBankInterestInr)} + 18% GST on interest ₹${Math.round(e.gstOnInterestInr)} | Processing fee ₹${Math.round(e.processingFeeInr)} + GST ₹${Math.round(e.gstOnProcessingFeeInr)} | Forfeited cash discount ₹${Math.round(e.forfeitedCashDiscountInr)} | Effective APR ~${e.approxEffectiveAprPct}%`,
+    );
+  }
+
+  if (audit.darkPatterns.length > 0) {
+    lines.push("CCPA Dark Patterns Flagged:");
+    for (const dp of audit.darkPatterns) {
+      lines.push(`- ${dp.label} (+₹${Math.round(dp.amountInr)}): ${dp.evidence}`);
+    }
+  }
+
+  return lines.join("\n").slice(0, 1500);
+}
 
 export async function GET(request: NextRequest) {
   const workspace = resolveWorkspace(request);
@@ -109,12 +135,31 @@ export async function POST(request: NextRequest) {
   }
 
   const input = parsed.data;
-  const isOpenCourt = !input.itemName || !input.amountInr;
 
   try {
     let resolvedItem = input.itemName ?? "Pending confession";
     let resolvedAmount = input.amountInr ? Math.round(input.amountInr * 100) / 100 : 0;
-    const resolvedCategory = input.category ?? "Other";
+    let resolvedCategory = input.category ?? "Other";
+    let resolvedTrapContext: string | undefined = input.trapContext;
+
+    if (input.xrayId) {
+      const audit = await getXrayAudit(workspace.workspaceId, input.xrayId);
+      if (!audit) {
+        return jsonError(
+          workspace,
+          404,
+          "XRAY_NOT_FOUND",
+          "X-Ray audit not found in this workspace.",
+          rateHeaders,
+        );
+      }
+      resolvedItem = audit.title;
+      resolvedAmount = Math.round(audit.trueTotalInr * 100) / 100;
+      resolvedCategory = "Shopping";
+      resolvedTrapContext = buildXrayTrapContext(audit);
+    }
+
+    const isOpenCourt = !input.xrayId && (!input.itemName || !input.amountInr);
 
     let prism;
     let openingText: string;
@@ -132,13 +177,11 @@ export async function POST(request: NextRequest) {
       };
       openingText = getOpenCourtGreeting(input.persona, input.language);
     } else {
-      resolvedItem = input.itemName!;
-      resolvedAmount = Math.round(input.amountInr! * 100) / 100;
       prism = await evaluateCourtroomWithPrism({
         itemName: resolvedItem,
         amountInr: resolvedAmount,
         category: resolvedCategory,
-        trapContext: input.trapContext,
+        trapContext: resolvedTrapContext,
         turns: [],
         previousApprovalPct: null,
         turnNumber: 0,
@@ -149,7 +192,7 @@ export async function POST(request: NextRequest) {
         language: input.language,
         itemName: resolvedItem,
         amountInr: resolvedAmount,
-        trapContext: input.trapContext,
+        trapContext: resolvedTrapContext,
         turns: [],
         prism,
         stage: "opening",
@@ -182,7 +225,7 @@ export async function POST(request: NextRequest) {
       category: resolvedCategory,
       persona: input.persona,
       language: input.language,
-      trapContext: input.trapContext ?? null,
+      trapContext: resolvedTrapContext ?? null,
       turns: [openingTurn],
       approvalPct: prism.approvalPct,
       pImpulse: prism.pImpulse,

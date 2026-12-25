@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   Check,
+  ChevronDown,
   Copy,
   Gavel,
   Keyboard,
@@ -46,8 +47,18 @@ const PREFERRED_MIMES = [
 export default function PapaPayHome() {
   const searchParams = useSearchParams();
 
-  const [persona, setPersona] = useState<ParentPersona>("strict_dad");
-  const [language, setLanguage] = useState<PapaPayLanguage>("hi-IN");
+  const [persona, setPersona] = useState<ParentPersona>(() => {
+    const q = searchParams.get("persona");
+    return q && (PARENT_PERSONAS as readonly string[]).includes(q)
+      ? (q as ParentPersona)
+      : "strict_dad";
+  });
+  const [language, setLanguage] = useState<PapaPayLanguage>(() => {
+    const q = searchParams.get("language");
+    return q && PAPAPAY_LANGUAGES.some((l) => l.code === q)
+      ? (q as PapaPayLanguage)
+      : "hi-IN";
+  });
 
   const [vaultSavedInr, setVaultSavedInr] = useState(0);
   const [rejectedCount, setRejectedCount] = useState(0);
@@ -58,6 +69,12 @@ export default function PapaPayHome() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [showTyping, setShowTyping] = useState(false);
   const [excuseText, setExcuseText] = useState("");
+  const [handoffLoading, setHandoffLoading] = useState(() => {
+    if (searchParams.get("xrayId")) return true;
+    const qItem = searchParams.get("item");
+    const qAmount = Number(searchParams.get("amount") ?? "0");
+    return Boolean(qItem && Number.isFinite(qAmount) && qAmount > 0);
+  });
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -154,14 +171,28 @@ export default function PapaPayHome() {
     };
   }, []);
 
-  // Auto-launch straight into the courtroom if arriving from Trap X-Ray ("Take to Papa's Courtroom ->")
+  // Auto-launch straight into the courtroom when arriving from Trap X-Ray (?xrayId= or legacy ?item=&amount=)
   useEffect(() => {
     if (autoLaunchedXrayRef.current) return;
+
+    const qXrayId = searchParams.get("xrayId")?.trim() || null;
     const qItem = searchParams.get("item");
     const qAmount = Number(searchParams.get("amount") ?? "0");
-    if (!qItem || !Number.isFinite(qAmount) || qAmount <= 0) return;
+    const hasLegacy = Boolean(qItem && Number.isFinite(qAmount) && qAmount > 0);
+    if (!qXrayId && !hasLegacy) return;
 
     autoLaunchedXrayRef.current = true;
+    const qPersona = searchParams.get("persona");
+    const resolvedPersona: ParentPersona =
+      qPersona && (PARENT_PERSONAS as readonly string[]).includes(qPersona)
+        ? (qPersona as ParentPersona)
+        : "strict_dad";
+    const qLang = searchParams.get("language");
+    const resolvedLanguage: PapaPayLanguage =
+      qLang && PAPAPAY_LANGUAGES.some((l) => l.code === qLang)
+        ? (qLang as PapaPayLanguage)
+        : "hi-IN";
+
     const qCat = searchParams.get("category");
     const qTrap = searchParams.get("trap") ?? undefined;
     const validCat =
@@ -172,20 +203,36 @@ export default function PapaPayHome() {
     let cancelled = false;
     async function openFromXray() {
       try {
+        const body = qXrayId
+          ? {
+              xrayId: qXrayId,
+              persona: resolvedPersona,
+              language: resolvedLanguage,
+            }
+          : {
+              persona: resolvedPersona,
+              language: resolvedLanguage,
+              itemName: qItem,
+              amountInr: qAmount,
+              category: validCat,
+              trapContext: qTrap,
+            };
         const res = await fetch("/api/courtroom", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            persona: "strict_dad",
-            language: "hi-IN",
-            itemName: qItem,
-            amountInr: qAmount,
-            category: validCat,
-            trapContext: qTrap,
-          }),
+          body: JSON.stringify(body),
         });
-        if (!res.ok || cancelled) return;
-        const typed = (await res.json()) as {
+        const data: unknown = await res.json().catch(() => null);
+        if (!res.ok) {
+          if (!cancelled) {
+            setError(
+              (data as { error?: string } | null)?.error ??
+                "Could not load that X-Ray briefing into Courtroom.",
+            );
+          }
+          return;
+        }
+        const typed = data as {
           session: CourtroomSession;
           prism: PrismTurnScore;
         };
@@ -194,7 +241,11 @@ export default function PapaPayHome() {
           setLatestPrism(typed.prism);
         }
       } catch {
-        // User can click Start Court manually.
+        if (!cancelled) {
+          setError("Network error while loading your X-Ray briefing.");
+        }
+      } finally {
+        if (!cancelled) setHandoffLoading(false);
       }
     }
     void openFromXray();
@@ -219,7 +270,7 @@ export default function PapaPayHome() {
     }
     setError(null);
     setBusy(true);
-    setBusyLabel("Prism scoring… Papa preparing reply…");
+    setBusyLabel(`Prism scoring… ${PERSONA_META[session.persona].shortLabel} preparing reply…`);
     try {
       const res = await fetch("/api/courtroom/turn", {
         method: "POST",
@@ -490,11 +541,16 @@ export default function PapaPayHome() {
               {/* ONE Giant Primary CTA */}
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || handoffLoading}
                 onClick={() => void launchCourt()}
                 className="mt-7 inline-flex items-center justify-center gap-2.5 rounded-full bg-signal px-8 py-4 text-base font-bold text-white shadow-lg shadow-signal/35 transition hover:scale-[1.02] hover:bg-signal-ink active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-signal/40 disabled:opacity-65"
               >
-                {busy ? (
+                {handoffLoading ? (
+                  <>
+                    <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+                    Loading X-Ray briefing for {PERSONA_META[persona].shortLabel}…
+                  </>
+                ) : busy ? (
                   <>
                     <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
                     {busyLabel || "Starting Court…"}
@@ -573,7 +629,7 @@ export default function PapaPayHome() {
                   />
                   {hasDetectedItem
                     ? `${session.itemName} · ${formatInr(session.amountInr)}`
-                    : "Tell Papa what you want to buy"}
+                    : `Tell ${PERSONA_META[session.persona].shortLabel} what you want to buy`}
                 </span>
 
                 <div className="flex items-center gap-2">
@@ -591,6 +647,30 @@ export default function PapaPayHome() {
                   </button>
                 </div>
               </div>
+
+              {/* Collapsible X-Ray Case Brief inside Call Screen */}
+              {session.trapContext && (
+                <details className="group mt-3 rounded-2xl border border-amber-300/30 bg-amber-400/10 text-left">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2 text-[11px] font-semibold text-amber-200 [&::-webkit-details-marker]:hidden">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ScanSearch className="size-3.5 shrink-0" aria-hidden="true" />
+                      X-Ray Case Brief
+                      <span className="font-normal text-amber-100/70">
+                        · {PERSONA_META[session.persona].shortLabel} has the caught fees
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className="size-3.5 shrink-0 transition-transform group-open:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <div className="border-t border-amber-300/20 px-3.5 py-2.5">
+                    <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-amber-50/90">
+                      {session.trapContext}
+                    </pre>
+                  </div>
+                </details>
+              )}
 
               {/* Animated Talking Avatar + Meter */}
               <div className="mt-5 flex flex-col items-center text-center">
@@ -729,7 +809,9 @@ export default function PapaPayHome() {
                         : busy
                           ? busyLabel
                           : userTurns === 0
-                            ? "Tap mic & tell Papa what you're buying + the ₹ price"
+                            ? session.trapContext
+                              ? `Tap mic & ask ${PERSONA_META[session.persona].shortLabel} about the fees or defend buying`
+                              : `Tap mic & tell ${PERSONA_META[session.persona].shortLabel} what you're buying + the ₹ price`
                             : "Tap mic & defend your purchase"}
                     </p>
 

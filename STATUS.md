@@ -39,7 +39,7 @@
 | Social Post #1 (`@SarvamAI` `@SarvamForDevs` `#SarvamYearEndHackathon`) | 0 | 10 | Pending | Planned for Day 2 (Dec 26) |
 | Social Post #2 (demo clip/GIF) | 0 | 10 | Pending | Planned for Day 4 (Dec 28) |
 | Product Feedback (`https://tally.so/r/EqK2bo`, once) | 10 | 10 | Submitted | Completed Dec 25 21:57 IST (verified `"Thanks for completing this form!"` — pending ~3h review) |
-| **TOTAL** | **58** | **100** | **48 confirmed + 10 pending review** | +42 pts left: `shipped` (+10 demo video), Streak Days 2–5 (+12), Social #1 & #2 (+20) |
+| **TOTAL** | **149** | **—** | **User-reported live score (Dec 25 22:00 IST)** | Reported 149 pts live on leaderboard; keep Dec 26–29 commits, 2 Social Posts, and 90s demo video to stay on top! |
 
 ---
 

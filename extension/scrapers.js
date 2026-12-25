@@ -93,12 +93,25 @@
       }
     }
 
-    // 2. Real countdown timer — require an ACTUAL hh:mm:ss or Xh Ym clock inside the buy box
-    const timerMatch = evidenceText.match(
-      /(?:ends?\s+in\s+)?\b(\d{1,2}\s*:\s*\d{2}\s*:\s*\d{2}|\d{1,2}\s*(?:h|hrs?|hours?)\s+\d{1,2}\s*(?:m|mins?|minutes?))\b/i,
+    // 2. Real deal countdown timer — strip delivery ETA text ("Order within 4 hrs 20 mins")
+    //    and require an explicit deal/sale/offer cue with a live clock.
+    const dealText =
+      merchant === "Amazon India"
+        ? ["#dealBadge_feature_div", "#corePriceDisplay_desktop_feature_div", "#corePrice_feature_div"]
+            .map((sel) => document.querySelector(sel)?.innerText || "")
+            .join(" \n ")
+            .replace(/\s+/g, " ")
+            .trim()
+        : evidenceText;
+    const sanitizedDealText = dealText.replace(
+      /(?:order\s+within|fastest\s+delivery|free\s+delivery|deliver(?:s|y|ed)?|dispatch(?:es|ed)?|arrives?)[^.\n]{0,80}/gi,
+      " ",
+    );
+    const timerMatch = sanitizedDealText.match(
+      /(?:(?:deal|offer|sale)\s+ends?\s+in\s+(?:\d{1,2}\s*:\s*\d{2}\s*:\s*\d{2}|\d{1,2}\s*(?:h|hrs?|hours?)\s+\d{1,2}\s*(?:m|mins?|minutes?))|ends?\s+in\s+\d{1,2}\s*:\s*\d{2}\s*:\s*\d{2})/i,
     );
     if (timerMatch) {
-      hints.push(`Active countdown timer in buy box: "${cleanText(timerMatch[0], 40)}"`);
+      hints.push(`Active deal timer in buy box: "${cleanText(timerMatch[0], 45)}"`);
     }
 
     // 3. Explicit low-stock message inside the product's own availability block
@@ -272,10 +285,10 @@
 
     const trapHints = scanVisibleTrapHints(merchant, amountInr);
     const category = detectCategory(merchant, itemName);
-    const trapContext =
-      trapHints.length > 0
-        ? [`From ${merchant} (₹${amountInr}).`, ...trapHints].join(" ").slice(0, 480)
-        : `From ${merchant}${amountInr > 0 ? ` — listed at ₹${amountInr}` : ""}. No hidden fees, EMI offers, or countdown timers detected on this product.`;
+    const hasTrapAlert = trapHints.length > 0;
+    const trapContext = hasTrapAlert
+      ? [`From ${merchant} (₹${amountInr}).`, ...trapHints].join(" ").slice(0, 480)
+      : "";
 
     return {
       merchant,
@@ -283,7 +296,7 @@
       amountInr,
       category,
       trapContext,
-      hasTrapAlert: trapHints.length > 0,
+      hasTrapAlert,
       url: location.href,
     };
   }

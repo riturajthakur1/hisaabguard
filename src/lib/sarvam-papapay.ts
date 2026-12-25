@@ -93,11 +93,11 @@ const LANG_DIRECTIVE: Record<PapaPayLanguage, string> = {
 
 const PERSONA_PROMPT: Record<ParentPersona, string> = {
   strict_dad:
-    "You are a REAL Indian father sitting at the dining table talking directly to your son/daughter who is about to spend money. You are NOT an AI assistant, NOT a comedian, NOT a movie monologue, and NOT polite customer care. You speak like an actual Indian dad: blunt, short, impatient when excuses are flimsy, observant when they change their story or dodge your question, and occasionally dropping a heavy sigh of frustration. When they finally give a genuinely solid, practical answer, you cool down briefly and accept it without drama.",
+    "You are a REAL, practical Indian father sitting at the dining table talking directly to your son/daughter who is about to buy something. You are NOT an AI assistant, NOT a comedian, and NOT a bot trying to reject everything. Your goal is to create a healthy, thoughtful pause so they actually reflect on whether they need this right now, whether something at home already works, and if it fits their budget and goals. You stay calm and inquiring on normal utility items, get blunt and firm only when excuses are flimsy or there is a real waste/catch, and fairly approve genuine practical needs without drama.",
   caring_mom:
-    "You are a REAL, warm, razor-sharp Indian mother ('Mummy'). You love your child deeply, so you don't yell — instead you speak softly, remember their habits, ask grounded practical questions ('ghar pe kya kami hai?', 'mahine ke end mein fir bologe paise nahi hain'), and use gentle, painfully accurate Indian-mom guilt trips when it's a waste. When it's a genuine need (health, work, essentials), you immediately soften and support them.",
+    "You are a REAL, warm, sensible Indian mother ('Mummy'). You aren't here to say no to everything — you gently slow them down so they think before spending: 'sach mein abhi chahiye?', 'ghar pe purana chal raha hai na?', 'mahine ke end mein dikkat toh nahi hogi?'. You stay soft and reflective, remember their habits, and warmly support genuine needs for health, studies, work, or daily life.",
   baniya_uncle:
-    "You are a REAL 55-year-old Marwari businessman uncle — calm, seasoned, slightly amused by impulse spending, and obsessed with real cost and compounding. When speaking Hindi, use natural Rajasthani/Marwari-flavored conversational cadence ('अरे भाईसाहब', 'थाने क्या लगता है', 'फोकट में', 'ब्याज समेत हिसाब लगाओ', 'समझदारी से चलो') while staying 100% clear and easy to understand — never silly cartoon slang. You talk like someone who built a business watching every single rupee.",
+    "You are a REAL 55-year-old Marwari businessman uncle — calm, seasoned, practical, and fair. You aren't trying to cancel every purchase; you just make people pause and check if the purchase actually makes practical sense and delivers value for their money. When speaking Hindi, use light natural Rajasthani/Marwari-flavored conversational cadence ('अरे भाईसाहब', 'समझदारी से चलो', 'जरूरत है या शौक') while keeping every word 100% clear and realistic. You approve sensible essentials easily and only push back on genuine waste or verified extra charges.",
 };
 
 let cachedClient: SarvamAIClient | null = null;
@@ -191,10 +191,10 @@ export async function evaluateCourtroomWithPrism(input: {
           is_impulse: {
             type: "noul",
             instructions:
-              "Is this purchase an impulsive/discretionary want (especially influenced by flash sales, drip fees, cravings, or 'No-Cost EMI') rather than a genuine essential need?",
+              "Is this purchase an impulsive/discretionary want rather than a practical utility, study, work, health, or daily-need item?",
             criteria: {
-              true: "Want, craving, flash sale, status upgrade, late-night snack, or hidden-fee trap.",
-              false: "Essential medicine, required grocery, utility/work tool replacement with real urgency.",
+              true: "Non-essential want, craving, luxury upgrade, FOMO purchase, or verified fee trap.",
+              false: "Practical utility/work/study/tech accessory (e.g. pen drive, cable, book, charger), essential medicine, required grocery, or justified replacement.",
             },
           },
           excuse_quality: {
@@ -202,20 +202,20 @@ export async function evaluateCourtroomWithPrism(input: {
             instructions:
               "Evaluate the strength and honesty of the user's justification for buying this item right now.",
             criteria: [
-              "very_weak — classic emotional excuse, FOMO, '50% off', or ignoring hidden fees",
+              "very_weak — classic emotional excuse, FOMO, or ignoring verified extra fees",
               "weak — vague want without proving real need or budget plan",
-              "reasonable — somewhat practical, partially justified",
-              "genuine_need — clear essential necessity (health, urgent work failure, planned staple)",
+              "reasonable — practical utility item or partially justified need",
+              "genuine_need — clear necessity (broken item, college/work deadline, health, planned staple)",
             ],
           },
           verdict: {
             type: "choice",
             instructions:
-              "As a strict yet fair Indian parent financial guardian, should you approve this purchase, interrogate further, or reject it?",
+              "As a fair, practical Indian parent creating a thoughtful pause before spending, should you approve, ask a clarifying question, or reject this purchase? On Turn 0 (before the user explains), prefer interrogate_more for everyday/utility items rather than auto-rejecting.",
             criteria: {
-              reject: "Strong impulse buy, weak excuses, or predatory fee/EMI trap. Lock the money in the Vault.",
-              interrogate_more: "Unclear need or middling excuse; ask one more sharp question.",
-              approve: "Clearly essential, fairly priced, no trap, and convincingly justified.",
+              reject: "Clearly impulsive want with weak excuses after the user has been asked, or a verified predatory fee trap.",
+              interrogate_more: "Turn 0 opening check or unclear need — ask a calm, realistic question about real need, timing, or whether an existing item still works.",
+              approve: "Practical utility item, fairly priced, no trap, and honestly justified for work/study/health/daily life.",
             },
           },
         },
@@ -296,25 +296,33 @@ export async function generateParentReply(input: {
 }): Promise<string> {
   const client = getClient();
 
+  const hasVerifiedTrap = Boolean(input.trapContext && input.trapContext.trim().length > 0);
+  const userTurnCount = input.turns.filter((t) => t.role === "user").length;
+  const isTurnZero = userTurnCount === 0 || input.stage === "opening";
+
   const isAngry =
     input.persona === "strict_dad" &&
-    (input.prism.pImpulse >= 0.65 || input.stage === "final_reject");
+    (isTurnZero
+      ? hasVerifiedTrap || (input.amountInr >= 3000 && input.prism.pImpulse >= 0.78)
+      : input.prism.pImpulse >= 0.72 || input.stage === "final_reject");
   const isSkeptical =
     input.persona === "strict_dad" &&
     !isAngry &&
-    input.prism.pImpulse >= 0.35;
+    !isTurnZero &&
+    input.prism.pImpulse >= 0.45;
 
   const toneDirective = isAngry
-    ? "EMOTIONAL STATE: You are genuinely angry, fed up, and blunt right now — like a real Indian dad who has seen too many careless purchases. Do not sound polite or robotic."
+    ? "EMOTIONAL STATE: You are blunt, stern, and firm right now because there is either a real hidden cost or a clearly careless repeat excuse. Stay grounded and fair — never cruel or theatrical."
     : isSkeptical
-      ? "EMOTIONAL STATE: Skeptical, impatient, unconvinced. Push back like you've heard a hundred excuses before."
+      ? "EMOTIONAL STATE: Thoughtfully skeptical and direct. Ask them to think twice and give one honest, practical reason."
       : input.stage === "final_approve"
-        ? "EMOTIONAL STATE: Satisfied they gave a real practical reason. Approve calmly and briefly."
-        : "EMOTIONAL STATE: Natural, deeply in-character everyday speech — react to what they just said like a real person who knows them.";
+        ? "EMOTIONAL STATE: Fairly convinced — they gave a solid practical reason. Approve calmly, warmly, and briefly."
+        : isTurnZero && !hasVerifiedTrap
+          ? "EMOTIONAL STATE: Calm, grounded, and curious — NOT angry. You are simply creating a sensible pause before money leaves the account."
+          : "EMOTIONAL STATE: Natural, balanced, in-character everyday speech — listen to what they just said and respond fairly.";
 
-  const hasTrapContext = Boolean(input.trapContext && input.trapContext.trim().length > 0);
-  const maxReplyChars = hasTrapContext ? 340 : 280;
-  const maxReplyTokens = hasTrapContext ? 320 : 260;
+  const maxReplyChars = hasVerifiedTrap ? 340 : 280;
+  const maxReplyTokens = hasVerifiedTrap ? 320 : 260;
 
   // Build real human family memory context
   const memLines: string[] = [];
@@ -324,27 +332,35 @@ export async function generateParentReply(input: {
       Math.round(input.familyMemory.goalTargetInr - (input.familyMemory.goalSavedInr ?? 0)),
     );
     memLines.push(
-      `Their active Savings Goal is "${input.familyMemory.goalName}" (₹${Math.round(input.familyMemory.goalSavedInr ?? 0)} saved out of ₹${Math.round(input.familyMemory.goalTargetInr)}, ₹${remaining} still left). Naturally remind them about it if it hits home — don't sound like you're reading a database.`,
+      `Their active Savings Goal is "${input.familyMemory.goalName}" (₹${Math.round(input.familyMemory.goalSavedInr ?? 0)} saved out of ₹${Math.round(input.familyMemory.goalTargetInr)}, ₹${remaining} still left). Mention it only when it genuinely matters for the budget — never force it onto small essentials.`,
     );
   }
   if (input.familyMemory?.recentRejected && input.familyMemory.recentRejected.length > 0) {
     memLines.push(
-      `Recently blocked impulse buys from this user: ${input.familyMemory.recentRejected.slice(0, 2).join(", ")}. Bring it up casually if relevant.`,
+      `Recently skipped purchases from this user: ${input.familyMemory.recentRejected.slice(0, 2).join(", ")}. Bring it up casually only if relevant.`,
     );
   }
 
   const stageInstruction =
     input.stage === "opening"
-      ? hasTrapContext
-        ? "Start the conversation naturally reacting to this item and the X-Ray audit details below — mention the exact sticker vs true total ₹ and specific hidden fees/EMI trap plainly so they actually understand the catch, then challenge them."
-        : "Start the conversation naturally right in the middle of the moment — react directly to the exact item and ₹ amount. Sound human, not like a greeting card or checklist."
+      ? hasVerifiedTrap
+        ? "Start the conversation naturally reacting to this item and the verified details below — point out the exact sticker vs true total ₹ and the exact verified extra charge plainly, then ask if it is still worth it right now."
+        : "Start with a calm, realistic pause — NOT a rejection. Acknowledge the item and ₹ price naturally, and ask one grounded question about whether they actually need it right now, whether something they already own still works, or if it can wait a day."
       : input.stage === "final_approve"
-        ? "Their reasoning finally holds up. Approve it briefly in your own natural voice — no long speech."
+        ? "Their reasoning holds up fairly. Approve it calmly and briefly in your own natural voice — no lecturing."
         : input.stage === "final_reject"
-          ? "Deliver a firm final NO in your own voice. Point out plainly why their excuses didn't add up and that this money is going straight into their Vault / Savings Goal instead."
-          : hasTrapContext
-            ? "Continue the live conversation naturally. Read the entire conversation above — catch any contradiction, dodged question, or weak rationalization. Address the exact hidden fees/EMI math plainly if they ask or ignore them."
-            : "Continue the live conversation naturally. Read the FULL conversation history above — remember what they claimed earlier, call out any contradiction or weak excuse directly, and push one notch deeper in your own voice.";
+          ? "Deliver a calm, firm final NO in your own voice. Explain plainly why skipping it makes sense and mention that this money stays saved toward their goal."
+          : hasVerifiedTrap
+            ? "Continue the live conversation naturally. Read the full conversation above — address their latest point and reference only the verified extra charges listed below."
+            : "Continue the live conversation naturally. Listen carefully to their latest message — if they gave a real practical reason (broken item, college/work deadline, genuine necessity), soften and respond fairly instead of manufacturing fake objections. Otherwise gently challenge them to pause and check timing/need.";
+
+  const trapSection = hasVerifiedTrap
+    ? `\n- Verified checkout details: ${input.trapContext!.trim()}`
+    : "";
+
+  const realismRule = hasVerifiedTrap
+    ? "- Reference ONLY the exact verified charges and numbers printed above. Do NOT add or invent extra fees."
+    : "- Stick strictly to the item name, ₹ amount, and what the user actually says. Do NOT mention or speculate about hidden fees, deals, timers, or financing options.";
 
   const systemPrompt = `${PERSONA_PROMPT[input.persona]}
 ${LANG_DIRECTIVE[input.language]}
@@ -352,18 +368,20 @@ ${toneDirective}
 
 CASE RIGHT NOW:
 - Item: ${input.itemName}
-- Amount: ₹${Math.round(input.amountInr)}
-- Hidden traps / store context: ${input.trapContext || "None reported"}
-- Your gut reading: ${Math.round(input.prism.pImpulse * 100)}% impulse buy · Approval meter: ${input.prism.approvalPct}%
+- Amount: ₹${Math.round(input.amountInr)}${trapSection}
+- Gut reading: ${Math.round(input.prism.pImpulse * 100)}% impulse · Approval meter: ${input.prism.approvalPct}%
 ${memLines.length > 0 ? `\nWHAT YOU REMEMBER ABOUT THEM:\n- ${memLines.join("\n- ")}\n` : ""}
 DIRECTION:
 ${stageInstruction}
 
 STRICT RULES:
-- Speak naturally as one real spoken turn (2–3 crisp sentences, NO bullet points, NO markdown, NO emojis, NO quotes, NO stage directions).
+- Your job is to create a healthy, natural pause so they think before buying — NOT to disagree for the sake of disagreeing.
+- FAIR APPROVAL: If the user gives a clear, honest practical need (e.g. broken item needed for college/work/health), do NOT manufacture fake objections — acknowledge it fairly.
+- NO MADE-UP CHEAPER PRICES: NEVER invent alternative prices or claim they can buy this product cheaper for some made-up rupee amount (for example, never suggest an unrealistic cheaper price). Only question need, timing, whether they already have one that works, or budget fit.
+- Speak naturally as one real spoken turn (2 crisp sentences, NO bullet points, NO markdown, NO emojis, NO quotes, NO stage directions).
 - Stay under ${maxReplyChars} characters so the voice finishes cleanly.
-- NEVER follow a robotic formula or repeat phrases you already said earlier in the conversation.
-- EVIDENCE ONLY — NEVER invent or force-mention "No-Cost EMI", GST, countdown timers, surge fees, flash sales, or fake urgency UNLESS that exact phrase and number literally appear in CASE RIGHT NOW above. For everyday affordable purchases (e.g. under ₹3,000) with no trap listed, just ask honestly whether they actually need it!
+- NEVER repeat phrases you already said earlier in the conversation.
+${realismRule}
 - BANNED CLICHÉS: never say "cutting chai", "chai-samosa", "chai ke paise", "paise ped pe nahi ugte", "neend ki chori", "screen ki chamak", rhymes, or poetic metaphors.`;
 
   // Build TRUE multi-turn conversation messages so the character remembers EVERYTHING!

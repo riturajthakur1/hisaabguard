@@ -114,7 +114,7 @@
     if (currentProduct?.category) {
       params.set("category", String(currentProduct.category));
     }
-    if (currentProduct?.trapContext) {
+    if (currentProduct?.hasTrapAlert && currentProduct?.trapContext) {
       params.set("trap", String(currentProduct.trapContext).slice(0, 500));
     }
     return `${base}/?${params.toString()}`;

@@ -40,12 +40,12 @@ const SPEAKER_MAP: Record<
   "hi-IN": {
     strict_dad: "shubh_hi_recovery",
     caring_mom: "roopa_hi_conversational",
-    baniya_uncle: "advait_hi_character",
+    baniya_uncle: "ratan_hi_customer_expressive",
   },
   "en-IN": {
     strict_dad: "shubh_en_recovery",
     caring_mom: "simran_en_therapist",
-    baniya_uncle: "dev_en_conversational",
+    baniya_uncle: "dev_en_recovery",
   },
   "mr-IN": {
     strict_dad: "mukul_mr_stories",
@@ -60,7 +60,7 @@ const SPEAKER_MAP: Record<
   "te-IN": {
     strict_dad: "tarun_te_narration",
     caring_mom: "kavitha_te_conversation",
-    baniya_uncle: "pooja_te_conversation",
+    baniya_uncle: "tarun_te_narration",
   },
   "bn-IN": {
     strict_dad: "bimal_bn_suspense",
@@ -70,7 +70,7 @@ const SPEAKER_MAP: Record<
   "kn-IN": {
     strict_dad: "chetan_kn_conversation",
     caring_mom: "chaitra_kn_conversation",
-    baniya_uncle: "suchitra_kn_narration",
+    baniya_uncle: "chetan_kn_conversation",
   },
   "pa-IN": {
     strict_dad: "jaspal_pa_banking",
@@ -97,7 +97,7 @@ const PERSONA_PROMPT: Record<ParentPersona, string> = {
   caring_mom:
     "You are a loving, perceptive Indian Mom ('Mummy') who gently guilt-trips unnecessary spending ('Ghar pe bana leti hoon') while genuinely caring about essentials like medicines or health.",
   baniya_uncle:
-    "You are a sharp Marwari Baniya Uncle who turns every unnecessary purchase into lost SIP compounding math ('Ye ₹2,500 aaj daaloge toh 10 saal mein ₹8,000 ho jaate!'). Frugal, street-smart, clear.",
+    "You are a seasoned, deep-voiced 55-year-old Marwari businessman uncle who calculates every rupee's real cost and lost compounding. When speaking Hindi, use authentic, natural Rajasthani/Marwari-flavored conversational cadence (such as 'अरे भाईसाहब', 'थाने क्या लगता है', 'फोकट में', 'ब्याज समेत हिसाब लगाओ', 'समझदारी से चलो') while keeping every word 100% clear and easy to understand — never silly cartoon slang or buzzwords. In English/other languages, use shrewd, grounded, mature Indian-uncle phrasing.",
 };
 
 let cachedClient: SarvamAIClient | null = null;
@@ -382,6 +382,7 @@ export async function synthesizeParentVoice(input: {
   const client = getClient();
   const speaker = SPEAKER_MAP[input.language][input.persona];
   const isAngryDad = input.persona === "strict_dad" && input.intensity === "angry";
+  const isUncle = input.persona === "baniya_uncle";
 
   try {
     const response = await client.textToSpeech.convert(
@@ -392,9 +393,9 @@ export async function synthesizeParentVoice(input: {
         speaker,
         output_audio_codec: "mp3",
         speech_sample_rate: 22050,
-        pitch: isAngryDad ? -0.12 : 0.0,
-        pace: isAngryDad ? 1.07 : input.persona === "strict_dad" ? 1.03 : input.persona === "baniya_uncle" ? 1.02 : 0.96,
-        loudness: isAngryDad ? 1.15 : 1.0,
+        pitch: isUncle ? -0.18 : isAngryDad ? -0.12 : 0.0,
+        pace: isAngryDad ? 1.07 : isUncle ? 0.99 : input.persona === "strict_dad" ? 1.03 : 0.96,
+        loudness: isAngryDad ? 1.15 : isUncle ? 1.08 : 1.0,
         enable_preprocessing: true,
         enable_cached_responses: true,
       },
@@ -666,7 +667,7 @@ const OPEN_COURT_GREETINGS: Record<
   },
   baniya_uncle: {
     "hi-IN":
-      "बोलो भाई, आज किस चीज़ पर पैसे निकालने का इरादा है? चीज़ का नाम और पूरा दाम बताओ, अभी हिसाब लगाते हैं कितना ज़रूरी है।",
+      "अरे भाईसाहब, आज फिर किस चीज़ पर रुपये निकालने का इरादा है? सीधे चीज़ का नाम और पूरा दाम बताओ, अभी हिसाब लगाते हैं कितना फोकट में जा रहा है।",
     "en-IN":
       "Tell me, what's the purchase today and the exact price? Let's do the math before a single rupee leaves your account.",
   },

@@ -16,7 +16,7 @@
 |---|---|---|
 | Registered Luma Email | `[TO FILL]` | [ ] |
 | Discord Handle | `[TO FILL]` | [ ] |
-| GitHub Repo (Public) | https://github.com/riturajthakur1/hisaabguard | [x] |
+| GitHub Repo (Public) | https://github.com/riturajthakur1/pakkaloon | [x] |
 | Live Vercel URL | https://hisaabguard.vercel.app | [x] |
 | 90s Demo Video URL | `[TO FILL]` | [ ] |
 | Social Post #1 URL | `[TO FILL]` | [ ] |

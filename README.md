@@ -1,10 +1,17 @@
-# PapaPay *(by HisaabGuard)*
+<p align="center">
+  <img src="public/pakkaloon-logo.jpg" alt="PakkaLoon logo" width="88" />
+</p>
 
-> **Charts don't stop impulse buys. Explaining it to Papa does.**  
-> **Track:** Resolution 03 — *Save More Money* · **Sarvam AI Year-End Hackathon 2026** (Solo Build)
+<h1 align="center">pakkaloon</h1>
+
+<p align="center">
+  <strong>Ask Before You Pay.</strong><br/>
+  Charts don't stop impulse buys. Explaining it to Papa, Mummy, or Uncle ji does.<br/>
+  <sub>Track 03: <em>Save More Money</em> · Sarvam AI Year-End Hackathon 2026 (Solo Build)</sub>
+</p>
 
 **Live App:** https://hisaabguard.vercel.app  
-**GitHub Repo:** https://github.com/riturajthakur1/hisaabguard  
+**GitHub Repo:** https://github.com/riturajthakur1/pakkaloon  
 **API Spec:** [openapi.yaml](openapi.yaml)  
 **Demo Video:** `[ADD 90s YOUTUBE / LOOM LINK BEFORE FINAL SUBMIT]`
 
@@ -12,19 +19,19 @@
 
 ## The Unique Selling Point (USP)
 
-Before you scan a UPI QR code or tap **"No-Cost EMI"**, **PapaPay** hits you with two uniquely Indian defenses powered by **all 5 Sarvam AI products**:
+Before you scan a UPI QR code or tap **"No-Cost EMI"**, **PakkaLoon** hits you with two uniquely Indian defenses powered by **all 5 Sarvam AI products**:
 
-1. **Trap X-Ray (`/xray`):** Upload any Swiggy / Zepto / Amazon checkout screenshot or enter a "No-Cost EMI" offer. Exposes **CCPA 2023 Dark Patterns** (*drip pricing*, *basket sneaking*, *false urgency*) and **hidden 18% GST on EMI bank interest + processing fee + lost cash discount**, scores severity with **Sarvam Prism**, and drafts a **National Consumer Helpline (1915)** complaint.
-2. **Papa's Voice Courtroom (`/`):** To unlock a Spend Pass, you must survive a **3-turn live Hinglish/regional voice cross-examination** with your **Strict Indian Dad** *(or Caring Mom / Marwari Baniya Uncle)*. Every turn, **Saaras** transcribes your excuse, **Sarvam Prism** moves your **Papa Approval Meter (`0–100%`)** in ~100 ms, and **Sarvam 105B Conversations + Bulbul v4 Flash** talks back aloud in 8 Indian languages! Weak excuses lock your ₹ straight into **Papa's Vault (`/vault`)** as a shareable **Roast Card**.
+1. **Trap X-Ray (`/xray`):** Upload any Swiggy / Zepto / Amazon checkout screenshot or enter a "No-Cost EMI" offer. Exposes **CCPA 2023 Dark Patterns** (*drip pricing*, *basket sneaking*, *false urgency*) and **hidden 18% GST on EMI bank interest + processing fee + lost cash discount**, scores severity with **Sarvam Prism**, drafts a **National Consumer Helpline (1915)** complaint, and hands off the full audit directly into the Voice Courtroom for **Papa**, **Mummy**, or **Uncle ji**.
+2. **Hands-Free Voice Courtroom (`/`):** To unlock a Spend Pass, survive a **hands-free 3-turn Hinglish/regional voice call** with your **Strict Indian Dad** *(or Caring Mom / Marwari Baniya Uncle)* — live photorealistic avatars crossfade as they speak! Mic unlocks automatically with Web Audio silence detection (VAD), **Saaras** transcribes your excuse, **Sarvam Prism** moves your **Approval Meter (`0–100%`)** in ~100 ms, and **Sarvam 105B Conversations + Bulbul v4 Flash** replies aloud in 8 Indian languages! Weak excuses lock your ₹ straight into **Papa's Vault (`/vault`)** as a shareable **Roast Card**.
 
 ---
 
 ## Evidence Base (Why This Actually Changes Behavior)
 
-| Evidence / Regulation | Verified Finding | PapaPay Mechanism |
+| Evidence / Regulation | Verified Finding | PakkaLoon Mechanism |
 |---|---|---|
-| **Ashraf, Karlan & Yin (2006, *QJE*)** | Commitment savings devices lifted real savings balances by **81 percentage points** over 12 months | **3-Turn Voice Commitment Courtroom** + **24h Cooling-Off Vault** |
-| **NPCI / PIB (FY 2025–26) + Prelec & Loewenstein (1998)** | UPI peaked at **25.46B txns/month** (~₹1,260 avg ticket), erasing the "pain of paying" | Social/family friction (*"Papa ko kya bolunga?"*) restores conscious evaluation |
+| **Ashraf, Karlan & Yin (2006, *QJE*)** | Commitment savings devices lifted real savings balances by **81 percentage points** over 12 months | **3-Turn Voice Commitment Courtroom** + **Vault Savings Lock** |
+| **NPCI / PIB (FY 2025–26) + Prelec & Loewenstein (1998)** | UPI peaked at **25.46B txns/month** (~₹1,260 avg ticket), erasing the "pain of paying" | Social/family friction (*"Pakka loon?"*) restores conscious evaluation |
 | **CCPA India Dark Patterns Guidelines (2023–26)** | Outlaws **13 deceptive UI patterns** (Zepto fined ₹7L for drip pricing & basket sneaking; Swiggy/Zomato/Blinkit audited) | **Trap X-Ray** flags violations & drafts **NCH 1915** complaints |
 | **RBI "No-Cost EMI" Reality** | Retailers discount bank interest upfront, **but 18% GST on interest, processing fee + GST, and forfeited discounts remain hidden** | Deterministic **True-Cost APR Calculator** + **Sarvam Prism** severity score |
 
@@ -32,13 +39,13 @@ Before you scan a UPI QR code or tap **"No-Cost EMI"**, **PapaPay** hits you wit
 
 ## All 5 Sarvam AI Products Working Together
 
-| # | Sarvam Product | Model ID | Role in PapaPay |
+| # | Sarvam Product | Model ID | Role in PakkaLoon |
 |---|---|---|---|
-| 1 | **Saaras** (STT) | `saaras:v4` (`mode: "codemix"`) | Live Hinglish / regional voice defense in every courtroom turn |
-| 2 | **Sarvam 105B** (LLM + Conversations) | `sarvam-105b` & `sarvam-105b-conversations` | Extracts CCPA dark patterns from OCR text (`105B`) and generates witty, zero-latency parent comebacks (`105B Conversations`) |
+| 1 | **Saaras** (STT) | `saaras:v4` (`mode: "codemix"`) | Hands-free Hinglish / regional voice defense in every courtroom turn |
+| 2 | **Sarvam 105B** (LLM + Conversations) | `sarvam-105b` & `sarvam-105b-conversations` | Extracts CCPA dark patterns from OCR text (`105B`) and generates crisp, cliché-free parent comebacks (`105B Conversations`) |
 | 3 | **Document AI** (Vision) | `sarvam-vision-v1` (async Parse) | Reads checkout screenshots, food delivery bills & PDFs across Indian languages (SHA-256 cached) |
 | 4 | **Sarvam Prism** (Decisions) | `sarvam-prism` (`/v2/systemone`) | Real-time calibrated probabilities driving the **Approval Meter (`0–100%`)** turn-by-turn AND **Trap Severity** classification |
-| 5 | **Bulbul** (TTS) | `bulbul:v4-flash` (MP3) | Speaks Papa / Mummy / Baniya Uncle's sharp comebacks aloud in **8 Indian languages** |
+| 5 | **Bulbul** (TTS) | `bulbul:v4-flash` (MP3) | Speaks Papa / Mummy / Baniya Uncle aloud in **8 Indian languages** |
 
 ---
 

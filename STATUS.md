@@ -2,7 +2,7 @@
 
 > **Update this file at the end of every agent session.** It is the live baton passed between agents and days.
 
-- **Last Updated:** 2026-12-25 21:55 IST *(Judge-Ready README + Production OWASP Smoke Check!)*
+- **Last Updated:** 2026-12-25 21:57 IST *(Tally Product Feedback SUBMITTED → +10 pts queued!)*
 - **Current Phase:** **PapaPay MVP LIVE (`/` Courtroom · `/xray` Trap X-Ray · `/vault` Papa's Vault)**
 - **Overall Stage (Hackathon Rubric):** `building` → `shipped`-ready (record 90s demo video + run `docs/supabase-papapay.sql` + submit Update #2 / Social Posts / Tally Feedback)
 - **Active Next Action:** **Tomorrow (Dec 26):** Add **PWA `manifest.json` + Web Share Target API** (`Amazon / Flipkart Share → PakkaLoon` auto-imports product name, ₹ price & URL straight into Courtroom), add `uncle-speaking.jpg` avatar, record 90s demo video, submit **Update #2**, **Tally Feedback** (+10 pts), and **Social Posts #1 & #2** (+20 pts)!
@@ -38,8 +38,8 @@
 | Build Streak — Day 5 (Dec 29) | 0 | 3 | Pending | Commit + push on Dec 29 IST |
 | Social Post #1 (`@SarvamAI` `@SarvamForDevs` `#SarvamYearEndHackathon`) | 0 | 10 | Pending | Planned for Day 2 (Dec 26) |
 | Social Post #2 (demo clip/GIF) | 0 | 10 | Pending | Planned for Day 4 (Dec 28) |
-| Product Feedback (`https://tally.so/r/EqK2bo`, once) | 0 | 10 | Pending | Planned for Day 3 (Dec 27) |
-| **TOTAL** | **48** | **100** | **Live on Leaderboard (#19)** | +52 pts left: `shipped` (+10), Streak Days 2–5 (+12), Tally (+10), Social #1 & #2 (+20) |
+| Product Feedback (`https://tally.so/r/EqK2bo`, once) | 10 | 10 | Submitted | Completed Dec 25 21:57 IST (verified `"Thanks for completing this form!"` — pending ~3h review) |
+| **TOTAL** | **58** | **100** | **48 confirmed + 10 pending review** | +42 pts left: `shipped` (+10 demo video), Streak Days 2–5 (+12), Social #1 & #2 (+20) |
 
 ---
 
@@ -120,4 +120,4 @@ Log real bugs, docs mismatches, SDK rough edges, latency notes, and feature idea
 | 2026-12-25 11:41 | Antigravity | Rebranded all user-facing strings **PapaPay → `PakkaLoon`** (*"Ask Before You Pay"*) + created custom monochrome geometric SVG logomark **`PakkaLoonLogo.tsx`** (*The Questioning Gateway* — 4 interlocking mandala petal loops + center diamond `?` dot) & matching favicon **`src/app/icon.svg`** | `npm run lint && npx tsc --noEmit && npm run build` PASS (0 errors/warnings; 21/21 pages incl. `/icon.svg`) | Push to `origin/main` (auto-deploys Vercel) |
 | 2026-12-25 20:42 | Antigravity | Built **PWA `manifest.webmanifest` + Web Share Target (`/share`) + SSRF-safe `/api/share-parse`** (`Sarvam 105B` + regex fallback) so **Amazon / Flipkart Share Sheet (Android)** or **Paste Link (iPhone Safari)** imports product name, ₹ price & merchant straight into Courtroom for Papa/Mummy/Uncle. *Note:* `uncle-speaking.jpg` generation hit temporary Nano Banana `HTTP 503` capacity error — retry later or drop manually | `npm run lint && npx tsc --noEmit && npm run build` PASS (0 errors/warnings; 24/24 pages incl. `/manifest.webmanifest`, `/share`, `/api/share-parse`) | Re-try `uncle-speaking.jpg` when capacity frees, record 90s demo video, submit Tally Feedback (+10) & Social Posts (+20) |
 | 2026-12-25 20:54 | Antigravity | Built **Unified Single-Screen Workflow** (`IntakeSheet.tsx` + `PapaPayHome.tsx`): brought **Scan Bill** (`Document AI` + `Prism`), **Paste Link** (with **1-tap Clipboard Paste** + SSRF-safe auto-price fetch), and **EMI Trap** into native slide-up bottom sheets directly on `/` with 1-tap in-place call launch for Papa / Mummy / Uncle (zero page-hopping!), plus **live Savings Goal progress bar** and **native `navigator.share` Roast Card sharing** inside the Verdict card | `npm run lint && npx tsc --noEmit && npm run build` PASS (0 errors/warnings; 24/24 pages built) | Push to `origin/main` (auto-deploys Vercel); retry `uncle-speaking.jpg`, record 90s demo video, submit Tally Feedback (+10) & Social Posts (+20) |
-| 2026-12-25 21:55 | Antigravity | Upgraded `README.md` to final judge-ready showcase (Mermaid end-to-end flow, Chrome Extension *Papa Peeks*, single-screen sheets, 5-turn memory & Savings Goals CRUD, PWA Share Target, scoped `frame-ancestors` security note) + drafted Tally Feedback & 2 Social Posts for user submission (+30 pts) | Running production `npm test` + pushing to `origin/main` | Submit Tally feedback (+10), post Social #1 & #2 (+20), record 90s demo video (+10 → `shipped`), keep Dec 26–29 commit streak (+12) |
+| 2026-12-25 21:57 | Antigravity | Verified **Tally Product Feedback Form (`https://tally.so/r/EqK2bo`) SUBMITTED** (`"Thanks for completing this form!"`) with 4 concrete SDK/API findings → queues **+10 pts** (**48 → 58 / 100** pending review) | Host-verified confirmation screen on `tally.so` | Post 2 Social Posts (+20), record 90s demo video (+10 → `shipped`), keep Dec 26–29 commit streak (+12) |

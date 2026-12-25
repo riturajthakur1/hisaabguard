@@ -5,26 +5,24 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
-  ArrowDown,
-  ArrowUp,
-  AudioLines,
-  Calculator,
-  Camera,
   Check,
   ChevronDown,
   Copy,
   Equal,
+  Gavel,
   Headphones,
+  Keyboard,
   LoaderCircle,
   Lock,
   Mic,
-  Plus,
+  MicOff,
+  Phone,
+  PhoneOff,
   RotateCcw,
   ScanSearch,
+  Send,
   ShieldCheck,
   Smartphone,
-  Square,
-  SquarePen,
   UtensilsCrossed,
   Volume2,
   X,
@@ -60,6 +58,12 @@ const GLOW_CLASS: Record<ParentPersona, string> = {
 
 const SCENARIO_ICON = [Headphones, Smartphone, UtensilsCrossed] as const;
 
+// Hands-free VAD thresholds (tuned for phone/laptop mics)
+const VAD_SPEECH_RMS = 0.028;
+const VAD_SILENCE_RMS = 0.02;
+const VAD_SILENCE_MS = 1550;
+const VAD_MAX_RECORD_MS = 15000;
+
 export default function PapaPayHome() {
   const searchParams = useSearchParams();
 
@@ -83,6 +87,12 @@ export default function PapaPayHome() {
   const [session, setSession] = useState<CourtroomSession | null>(null);
   const [latestPrism, setLatestPrism] = useState<PrismTurnScore | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [speechDetected, setSpeechDetected] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [showTyping, setShowTyping] = useState(false);
   const [excuseText, setExcuseText] = useState("");
   const [handoffLoading, setHandoffLoading] = useState(() => {
     if (searchParams.get("xrayId")) return true;
@@ -94,22 +104,36 @@ export default function PapaPayHome() {
   const [busyLabel, setBusyLabel] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copiedRoast, setCopiedRoast] = useState(false);
-
-  // iOS sheets & drawer
   const [menuOpen, setMenuOpen] = useState(false);
-  const [plusSheetOpen, setPlusSheetOpen] = useState(false);
-  const [personaSheetOpen, setPersonaSheetOpen] = useState(false);
-  const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const [langSheetOpen, setLangSheetOpen] = useState(false);
 
-  const [recording, setRecording] = useState(false);
-  const recorderRef = useRef<MediaRecorder | null>(null);
+  // Refs for clean async audio + hands-free mic lifecycle
+  const sessionRef = useRef<CourtroomSession | null>(null);
+  const micMutedRef = useRef(false);
+  const busyRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  const autoStopRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const vadTimerRef = useRef<number | null>(null);
+  const maxStopTimerRef = useRef<number | null>(null);
+  const rearmTimerRef = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const feedEndRef = useRef<HTMLDivElement | null>(null);
-  const scrollAreaRef = useRef<HTMLDivElement | null>(null);
+  const lastPlayedKeyRef = useRef<string>("");
   const autoLaunchedXrayRef = useRef(false);
+  const startListeningRef = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  useEffect(() => {
+    micMutedRef.current = micMuted;
+  }, [micMuted]);
+
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
 
   const activePersona = session?.persona ?? persona;
   const activePersonaMeta = PERSONA_META[activePersona];
@@ -117,15 +141,65 @@ export default function PapaPayHome() {
     PAPAPAY_LANGUAGES.find((l) => l.code === (session?.language ?? language))?.label.split(" ")[0] ??
     "Hindi";
 
-  const scrollToBottom = useCallback(() => {
-    feedEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  const clearTimers = useCallback(() => {
+    if (vadTimerRef.current !== null) {
+      window.clearInterval(vadTimerRef.current);
+      vadTimerRef.current = null;
+    }
+    if (maxStopTimerRef.current !== null) {
+      window.clearTimeout(maxStopTimerRef.current);
+      maxStopTimerRef.current = null;
+    }
+    if (rearmTimerRef.current !== null) {
+      window.clearTimeout(rearmTimerRef.current);
+      rearmTimerRef.current = null;
+    }
   }, []);
 
-  useEffect(() => {
-    if (session) {
-      scrollToBottom();
+  const stopMicHardware = useCallback(() => {
+    clearTimers();
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      try {
+        recorderRef.current.stop();
+      } catch {
+        // Ignore.
+      }
     }
-  }, [session?.turns.length, session, scrollToBottom]);
+    recorderRef.current = null;
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => undefined);
+      audioCtxRef.current = null;
+    }
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setRecording(false);
+    setSpeechDetected(false);
+    setMicLevel(0);
+  }, [clearTimers]);
+
+  // Cancel recording WITHOUT sending audio (e.g. when user mutes or hangs up)
+  const cancelCurrentRecording = useCallback(() => {
+    clearTimers();
+    const rec = recorderRef.current;
+    if (rec && rec.state !== "inactive") {
+      rec.ondataavailable = null;
+      rec.onstop = null;
+      try {
+        rec.stop();
+      } catch {
+        // Ignore.
+      }
+    }
+    recorderRef.current = null;
+    chunksRef.current = [];
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => undefined);
+      audioCtxRef.current = null;
+    }
+    setRecording(false);
+    setSpeechDetected(false);
+    setMicLevel(0);
+  }, [clearTimers]);
 
   const refreshVault = useCallback(async () => {
     try {
@@ -144,19 +218,243 @@ export default function PapaPayHome() {
     }
   }, []);
 
+  // Pre-warm microphone stream inside user click gesture so hands-free starts seamlessly!
+  const ensureMicStream = useCallback(async (): Promise<MediaStream | null> => {
+    const existing = streamRef.current;
+    if (existing && existing.getAudioTracks().some((t) => t.readyState === "live")) {
+      return existing;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setShowTyping(true);
+      setError("Mic not supported here — type your reply below.");
+      return null;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      streamRef.current = stream;
+      return stream;
+    } catch {
+      setMicMuted(true);
+      micMutedRef.current = true;
+      setShowTyping(true);
+      setError("Mic permission blocked — allow microphone or type your reply.");
+      return null;
+    }
+  }, []);
+
+  const submitAudioTurn = useCallback(
+    async (sessionId: string, blob: Blob, mimeType: string) => {
+      if (blob.size < 1200) {
+        // Too tiny/empty clip — re-arm silently if still active & unmuted
+        if (
+          sessionRef.current?.verdict === "active" &&
+          !micMutedRef.current &&
+          !busyRef.current
+        ) {
+          rearmTimerRef.current = window.setTimeout(() => {
+            void startListeningRef.current();
+          }, 300);
+        }
+        return;
+      }
+
+      setError(null);
+      setBusy(true);
+      busyRef.current = true;
+      setBusyLabel("Saaras → Prism → Bulbul replying…");
+      try {
+        const ext = mimeType.includes("mp4") ? "m4a" : "webm";
+        const form = new FormData();
+        form.append("sessionId", sessionId);
+        form.append("audio", new File([blob], `defense.${ext}`, { type: mimeType }));
+
+        const res = await fetch("/api/courtroom/turn", { method: "POST", body: form });
+        const data: unknown = await res.json().catch(() => null);
+        if (!res.ok) {
+          const msg = (data as { error?: string } | null)?.error ?? "Voice turn failed.";
+          setError(msg);
+          return;
+        }
+        const typed = data as { session: CourtroomSession; prism: PrismTurnScore };
+        setSession(typed.session);
+        setLatestPrism(typed.prism);
+        if (typed.session.verdict !== "active") {
+          stopMicHardware();
+          await refreshVault();
+        }
+      } catch {
+        setError("Network error while sending your voice.");
+      } finally {
+        setBusy(false);
+        busyRef.current = false;
+        setBusyLabel("");
+      }
+    },
+    [refreshVault, stopMicHardware],
+  );
+
+  // Hands-free listening with Web Audio API silence detection (VAD)
+  const startListening = useCallback(async () => {
+    const active = sessionRef.current;
+    if (!active || active.verdict !== "active") return;
+    if (micMutedRef.current || busyRef.current) return;
+    if (recorderRef.current && recorderRef.current.state === "recording") return;
+
+    // Pause parent audio only if user explicitly interrupts
+    const stream = await ensureMicStream();
+    if (!stream || micMutedRef.current || !sessionRef.current || sessionRef.current.verdict !== "active") {
+      return;
+    }
+
+    clearTimers();
+    chunksRef.current = [];
+    setSpeechDetected(false);
+
+    const mimeType = PREFERRED_MIMES.find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
+    const recorder = mimeType
+      ? new MediaRecorder(stream, { mimeType })
+      : new MediaRecorder(stream);
+
+    recorderRef.current = recorder;
+    const capturedSessionId = active.id;
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data.size > 0) chunksRef.current.push(ev.data);
+    };
+
+    recorder.onstop = () => {
+      clearTimers();
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => undefined);
+        audioCtxRef.current = null;
+      }
+      setRecording(false);
+      setSpeechDetected(false);
+      setMicLevel(0);
+      const blobMime = (recorder.mimeType || mimeType || "audio/webm").split(";")[0];
+      const blob = new Blob(chunksRef.current, { type: blobMime });
+      chunksRef.current = [];
+      recorderRef.current = null;
+      void submitAudioTurn(capturedSessionId, blob, blobMime);
+    };
+
+    // Setup Web Audio AnalyserNode for live level bar + automatic pause-to-send (VAD)
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      audioCtxRef.current = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      const data = new Float32Array(analyser.fftSize);
+
+      let heardSpeech = false;
+      let speechMs = 0;
+      let silenceMs = 0;
+      const TICK_MS = 60;
+
+      vadTimerRef.current = window.setInterval(() => {
+        analyser.getFloatTimeDomainData(data);
+        let sumSq = 0;
+        for (let i = 0; i < data.length; i++) {
+          sumSq += data[i] * data[i];
+        }
+        const rms = Math.sqrt(sumSq / data.length);
+        const normalized = Math.min(1, rms * 10);
+        setMicLevel(normalized);
+
+        if (rms >= VAD_SPEECH_RMS) {
+          speechMs += TICK_MS;
+          silenceMs = 0;
+          if (!heardSpeech && speechMs >= 160) {
+            heardSpeech = true;
+            setSpeechDetected(true);
+          }
+        } else if (heardSpeech && rms < VAD_SILENCE_RMS) {
+          silenceMs += TICK_MS;
+          if (silenceMs >= VAD_SILENCE_MS) {
+            clearTimers();
+            if (recorder.state === "recording") {
+              recorder.stop();
+            }
+          }
+        }
+      }, TICK_MS);
+    } catch {
+      // If AudioContext unavailable, user still has the crisp "Send now" button + 15s cap.
+    }
+
+    recorder.start(250);
+    setRecording(true);
+    maxStopTimerRef.current = window.setTimeout(() => {
+      if (recorder.state === "recording") recorder.stop();
+    }, VAD_MAX_RECORD_MS);
+  }, [clearTimers, ensureMicStream, submitAudioTurn]);
+
+  useEffect(() => {
+    startListeningRef.current = startListening;
+  }, [startListening]);
+
+  // Trigger stop-and-send immediately when user taps "Send now"
+  function sendRecordingNow() {
+    clearTimers();
+    const rec = recorderRef.current;
+    if (rec && rec.state === "recording") {
+      rec.stop();
+    }
+  }
+
+  function toggleMute() {
+    const nextMuted = !micMuted;
+    setMicMuted(nextMuted);
+    micMutedRef.current = nextMuted;
+    if (nextMuted) {
+      cancelCurrentRecording();
+    } else if (!isSpeaking && !busy && session?.verdict === "active") {
+      void startListening();
+    }
+  }
+
+  // User manually interrupts Papa while he's speaking
+  function interruptAndSpeak() {
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    setIsSpeaking(false);
+    setAutoplayBlocked(false);
+    setMicMuted(false);
+    micMutedRef.current = false;
+    void startListening();
+  }
+
   const launchCourt = useCallback(
     async (payload?: {
       itemName?: string;
       amountInr?: number;
       category?: Category;
       trapContext?: string;
-    }): Promise<CourtroomSession | null> => {
+    }) => {
       setError(null);
       setCopiedRoast(false);
-      setPlusSheetOpen(false);
-      setPersonaSheetOpen(false);
+      setAutoplayBlocked(false);
+      setMicMuted(false);
+      micMutedRef.current = false;
       setBusy(true);
-      setBusyLabel(`${PERSONA_META[persona].shortLabel} is picking up…`);
+      busyRef.current = true;
+      setBusyLabel(`Calling ${PERSONA_META[persona].shortLabel}…`);
+
+      // Immediately unlock mic inside the user's click gesture so hands-free starts right after greeting!
+      void ensureMicStream();
+
       try {
         const res = await fetch("/api/courtroom", {
           method: "POST",
@@ -170,23 +468,25 @@ export default function PapaPayHome() {
         const data: unknown = await res.json().catch(() => null);
         if (!res.ok) {
           setError((data as { error?: string } | null)?.error ?? "Could not start court.");
-          return null;
+          stopMicHardware();
+          return;
         }
         const typed = data as { session: CourtroomSession; prism: PrismTurnScore };
         setSession(typed.session);
         setLatestPrism(typed.prism);
-        return typed.session;
       } catch {
         setError("Network error — couldn't connect to PapaPay.");
-        return null;
+        stopMicHardware();
       } finally {
         setBusy(false);
+        busyRef.current = false;
         setBusyLabel("");
       }
     },
-    [persona, language],
+    [persona, language, ensureMicStream, stopMicHardware],
   );
 
+  // Initial vault stats load
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -296,39 +596,91 @@ export default function PapaPayHome() {
     };
   }, [searchParams]);
 
+  // Clean up mic on unmount
   useEffect(() => {
     return () => {
-      if (autoStopRef.current !== null) window.clearTimeout(autoStopRef.current);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
+      stopMicHardware();
     };
-  }, []);
+  }, [stopMicHardware]);
 
-  async function submitTextExcuse(textOverride?: string) {
-    const txt = (textOverride ?? excuseText).trim();
-    if (txt.length < 2) {
-      if (!session) {
-        void launchCourt();
-        return;
-      }
-      setError("Say or type your answer first.");
-      return;
+  const lastParentTurn = session
+    ? [...session.turns].reverse().find((t) => t.role === "parent") ?? null
+    : null;
+
+  // Attempt autoplay whenever a new parent audio turn arrives
+  useEffect(() => {
+    if (!session || !lastParentTurn?.audioBase64) return;
+    const key = `${session.id}-${lastParentTurn.turnNumber}-${lastParentTurn.createdAt}`;
+    if (lastPlayedKeyRef.current === key) return;
+    lastPlayedKeyRef.current = key;
+
+    const el = audioRef.current;
+    if (!el) return;
+    cancelCurrentRecording();
+    el.src = `data:audio/mpeg;base64,${lastParentTurn.audioBase64}`;
+    el.currentTime = 0;
+
+    const playPromise = el.play();
+    if (playPromise !== undefined) {
+      playPromise
+        .then(() => {
+          setAutoplayBlocked(false);
+          setIsSpeaking(true);
+        })
+        .catch(() => {
+          // Browser blocked autoplay (e.g. cold navigation from /xray)
+          setIsSpeaking(false);
+          setAutoplayBlocked(true);
+        });
     }
+  }, [session, lastParentTurn, cancelCurrentRecording]);
 
-    let targetSession = session;
-    if (!targetSession) {
-      targetSession = await launchCourt();
-      if (!targetSession) return;
+  function handleParentAudioEnded() {
+    setIsSpeaking(false);
+    setAutoplayBlocked(false);
+    // Auto-arm hands-free mic 250ms after Papa finishes speaking!
+    if (
+      sessionRef.current?.verdict === "active" &&
+      !micMutedRef.current &&
+      !busyRef.current
+    ) {
+      rearmTimerRef.current = window.setTimeout(() => {
+        void startListeningRef.current();
+      }, 260);
     }
-    if (targetSession.verdict !== "active") return;
+  }
 
+  function replayLatestAudio() {
+    const el = audioRef.current;
+    if (!el || !lastParentTurn?.audioBase64) return;
+    cancelCurrentRecording();
+    setAutoplayBlocked(false);
+    el.currentTime = 0;
+    void el
+      .play()
+      .then(() => setIsSpeaking(true))
+      .catch(() => setAutoplayBlocked(true));
+  }
+
+  async function submitTextExcuse() {
+    if (!session || session.verdict !== "active") return;
+    const txt = excuseText.trim();
+    if (txt.length < 2) return;
+
+    cancelCurrentRecording();
+    if (audioRef.current) {
+      audioRef.current.pause();
+      setIsSpeaking(false);
+    }
     setError(null);
     setBusy(true);
-    setBusyLabel(`Prism scoring… ${PERSONA_META[targetSession.persona].shortLabel} replying…`);
+    busyRef.current = true;
+    setBusyLabel(`Prism scoring… ${activePersonaMeta.shortLabel} replying…`);
     try {
       const res = await fetch("/api/courtroom/turn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: targetSession.id, excuseText: txt }),
+        body: JSON.stringify({ sessionId: session.id, excuseText: txt }),
       });
       const data: unknown = await res.json().catch(() => null);
       if (!res.ok) {
@@ -340,128 +692,31 @@ export default function PapaPayHome() {
       setLatestPrism(typed.prism);
       setExcuseText("");
       if (typed.session.verdict !== "active") {
+        stopMicHardware();
         await refreshVault();
       }
     } catch {
       setError("Network error — please try again.");
     } finally {
       setBusy(false);
+      busyRef.current = false;
       setBusyLabel("");
-    }
-  }
-
-  async function startVoiceDefense() {
-    let targetSession = session;
-    if (!targetSession) {
-      targetSession = await launchCourt();
-      if (!targetSession) return;
-    }
-    if (targetSession.verdict !== "active") return;
-
-    if (audioRef.current) {
-      audioRef.current.pause();
-      setIsSpeaking(false);
-    }
-    setError(null);
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError("Mic not supported here — type your answer in the pill below.");
-      return;
-    }
-
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      setError("Mic blocked — allow microphone access or type below.");
-      return;
-    }
-
-    const mimeType = PREFERRED_MIMES.find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
-    const recorder = mimeType
-      ? new MediaRecorder(stream, { mimeType })
-      : new MediaRecorder(stream);
-
-    streamRef.current = stream;
-    recorderRef.current = recorder;
-    chunksRef.current = [];
-
-    recorder.ondataavailable = (ev) => {
-      if (ev.data.size > 0) chunksRef.current.push(ev.data);
-    };
-
-    const capturedSessionId = targetSession.id;
-    recorder.onstop = async () => {
-      if (autoStopRef.current !== null) {
-        window.clearTimeout(autoStopRef.current);
-        autoStopRef.current = null;
-      }
-      stream.getTracks().forEach((t) => t.stop());
-      setRecording(false);
-      const blobMime = (recorder.mimeType || mimeType || "audio/webm").split(";")[0];
-      const ext = blobMime.includes("mp4") ? "m4a" : "webm";
-      const blob = new Blob(chunksRef.current, { type: blobMime });
-      chunksRef.current = [];
-      if (blob.size === 0) return;
-
-      setBusy(true);
-      setBusyLabel("Saaras → Prism → Bulbul replying…");
-      try {
-        const form = new FormData();
-        form.append("sessionId", capturedSessionId);
-        form.append("audio", new File([blob], `defense.${ext}`, { type: blobMime }));
-
-        const res = await fetch("/api/courtroom/turn", { method: "POST", body: form });
-        const data: unknown = await res.json().catch(() => null);
-        if (!res.ok) {
-          setError((data as { error?: string } | null)?.error ?? "Voice turn failed.");
-          return;
-        }
-        const typed = data as { session: CourtroomSession; prism: PrismTurnScore };
-        setSession(typed.session);
-        setLatestPrism(typed.prism);
-        if (typed.session.verdict !== "active") {
-          await refreshVault();
-        }
-      } catch {
-        setError("Network error while sending voice.");
-      } finally {
-        setBusy(false);
-        setBusyLabel("");
-      }
-    };
-
-    recorder.start(250);
-    setRecording(true);
-    autoStopRef.current = window.setTimeout(() => {
-      if (recorder.state !== "inactive") recorder.stop();
-    }, 15000);
-  }
-
-  function stopVoiceDefense() {
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      recorderRef.current.stop();
     }
   }
 
   function endCourt() {
     if (audioRef.current) audioRef.current.pause();
-    if (recorderRef.current && recorderRef.current.state !== "inactive") {
-      recorderRef.current.stop();
-    }
+    stopMicHardware();
+    lastPlayedKeyRef.current = "";
     setIsSpeaking(false);
-    setRecording(false);
+    setAutoplayBlocked(false);
+    setMicMuted(false);
+    micMutedRef.current = false;
     setSession(null);
     setLatestPrism(null);
     setError(null);
+    setShowTyping(false);
     setExcuseText("");
-    setPlusSheetOpen(false);
-  }
-
-  function replayLatestAudio() {
-    const el = audioRef.current;
-    if (!el) return;
-    el.currentTime = 0;
-    void el.play().catch(() => undefined);
   }
 
   async function copyRoast() {
@@ -485,15 +740,6 @@ export default function PapaPayHome() {
     });
   }
 
-  function handleScroll(e: React.UIEvent<HTMLDivElement>) {
-    const el = e.currentTarget;
-    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setShowScrollBtn(distFromBottom > 120);
-  }
-
-  const lastParentTurn = session
-    ? [...session.turns].reverse().find((t) => t.role === "parent") ?? null
-    : null;
   const userTurns = session?.turns.filter((t) => t.role === "user").length ?? 0;
   const approvalPct = session?.approvalPct ?? 25;
   const meterColor =
@@ -501,16 +747,43 @@ export default function PapaPayHome() {
   const hasDetectedItem =
     session && session.amountInr > 0 && session.itemName !== "Pending confession";
 
+  const liveStatusText = recording
+    ? speechDetected
+      ? "Hearing you… pause to send"
+      : `Listening… speak to ${activePersonaMeta.shortLabel}`
+    : isSpeaking
+      ? `${activePersonaMeta.shortLabel} is speaking`
+      : busy
+        ? busyLabel || "Thinking…"
+        : autoplayBlocked
+          ? "Tap below to hear & start call"
+          : micMuted
+            ? "Mic muted"
+            : "Hands-free ready";
+
   return (
-    <div className="relative mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden bg-paper sm:my-0 sm:max-w-lg sm:shadow-[0_0_60px_-15px_rgba(17,19,24,0.12)]">
-      {/* Gemini-inspired soft bottom atmospheric glow */}
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-hidden bg-paper sm:max-w-lg sm:shadow-[0_0_60px_-15px_rgba(17,19,24,0.12)]">
+      {/* Subtle persona-tinted ambient bottom glow */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed inset-x-0 bottom-0 h-[56vh] transition-all duration-700 ${GLOW_CLASS[activePersona]}`}
+        className={`pointer-events-none fixed inset-x-0 bottom-0 h-[52vh] transition-all duration-700 ${GLOW_CLASS[activePersona]}`}
+      />
+
+      {/* Hidden Audio Element (managed imperatively for reliable autoplay + auto-rearm) */}
+      <audio
+        ref={audioRef}
+        playsInline
+        onPlay={() => {
+          setIsSpeaking(true);
+          setAutoplayBlocked(false);
+        }}
+        onEnded={handleParentAudioEnded}
+        onPause={() => setIsSpeaking(false)}
+        className="sr-only"
       />
 
       {/* ================================================================= */}
-      {/*  iOS FLOATING TOP BAR                                             */}
+      {/*  TOP BAR — UNMISTAKABLY PAPAPAY (NOT A CHATBOT!)                  */}
       {/* ================================================================= */}
       <header className="relative z-20 flex shrink-0 items-center justify-between px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <button
@@ -522,100 +795,170 @@ export default function PapaPayHome() {
           <Equal className="size-[18px]" aria-hidden="true" />
         </button>
 
-        {/* Center Selector Pill (like "Gemini Flash-Lite ⌄") */}
-        <button
-          type="button"
-          onClick={() => setPersonaSheetOpen(true)}
-          className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[15px] font-medium tracking-tight text-ink transition hover:bg-surface active:scale-[0.98]"
-        >
-          <span>{activePersonaMeta.shortLabel}</span>
-          <span className="font-normal text-ink-soft">{activeLangLabel}</span>
-          <ChevronDown className="ml-0.5 size-3.5 text-ink-soft" aria-hidden="true" />
-          <span className="ml-1 size-1.5 rounded-full bg-signal" aria-hidden="true" />
-        </button>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={endCourt}
-            aria-label="New court session"
-            title="New court"
-            className="pp-ios-circle flex size-10 items-center justify-center rounded-full text-ink transition active:scale-95"
-          >
-            <SquarePen className="size-[17px]" aria-hidden="true" />
-          </button>
-
-          <Link
-            href="/vault"
-            aria-label={`Papa's Vault: ${formatInr(vaultSavedInr)} saved`}
-            title={`Vault: ${formatInr(vaultSavedInr)} saved`}
-            className="relative flex size-10 items-center justify-center rounded-full bg-ink text-xs font-semibold text-white shadow-sm transition active:scale-95"
-          >
-            <Lock className="size-4" aria-hidden="true" />
-            {rejectedCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-leaf text-[9px] font-bold text-white ring-2 ring-paper">
-                {Math.min(9, rejectedCount)}
-              </span>
-            )}
-          </Link>
+        <div className="inline-flex items-center gap-1.5">
+          <Gavel className="size-4 text-ink" aria-hidden="true" />
+          <span className="text-[16px] font-bold tracking-tight text-ink">
+            PapaPay
+          </span>
+          {session && (
+            <span className="ml-0.5 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">
+              <span className="size-1.5 animate-pulse rounded-full bg-danger" />
+              Live
+            </span>
+          )}
         </div>
+
+        <Link
+          href="/vault"
+          aria-label={`Papa's Vault: ${formatInr(vaultSavedInr)} saved`}
+          className="pp-ios-circle inline-flex items-center gap-1.5 rounded-full px-3 py-2 font-mono text-[11px] font-semibold text-leaf transition active:scale-95"
+        >
+          <Lock className="size-3.5" aria-hidden="true" />
+          {formatInr(vaultSavedInr)}
+        </Link>
       </header>
 
       {/* ================================================================= */}
-      {/*  MAIN SCROLLABLE AREA                                             */}
+      {/*  PRE-CALL STAGE — LIVE FAMILY CALL DIALER                         */}
       {/* ================================================================= */}
-      <div
-        ref={scrollAreaRef}
-        onScroll={handleScroll}
-        className="relative z-10 flex-1 overflow-y-auto px-5 pb-32"
-      >
-        {!session ? (
-          /* ---------------- IDLE / WELCOME STAGE (Screen 2) ---------------- */
-          <div className="flex min-h-full flex-col justify-between pb-4 pt-10">
-            <div className="flex flex-col items-center text-center">
-              {/* Clean Avatar Slot (ready for custom 3D Memoji PNGs) */}
-              <button
-                type="button"
-                onClick={() => setPersonaSheetOpen(true)}
-                aria-label="Switch persona"
-                className="group relative flex size-24 items-center justify-center rounded-full bg-surface shadow-[0_8px_28px_-8px_rgba(17,19,24,0.14)] ring-4 ring-white transition hover:scale-105 active:scale-95"
+      {!session ? (
+        <main className="relative z-10 flex flex-1 flex-col justify-between px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
+          {/* Caller Card */}
+          <div className="flex flex-col items-center text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
+              Live Voice Spend Courtroom
+            </span>
+
+            {/* Big Avatar Ring (ready for user's 3D Memoji PNGs) */}
+            <div className="relative mt-5 flex size-28 items-center justify-center">
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full bg-surface ring-1 ring-line"
+              />
+              <span
+                className="relative flex size-24 items-center justify-center rounded-full bg-white text-6xl shadow-[0_10px_30px_-10px_rgba(17,19,24,0.16)]"
+                aria-hidden="true"
               >
-                <span className="text-5xl select-none" aria-hidden="true">
-                  {activePersonaMeta.emoji}
-                </span>
-              </button>
-
-              <h1 className="mt-6 text-[28px] font-medium leading-[1.2] tracking-[-0.025em] text-ink">
-                {handoffLoading
-                  ? `Briefing ${activePersonaMeta.shortLabel}…`
-                  : "Where should we start?"}
-              </h1>
-              <p className="mt-2 max-w-[260px] text-[13.5px] leading-relaxed text-ink-soft">
-                {handoffLoading
-                  ? "Pulling the exact fees & EMI math from your X-Ray scan."
-                  : `Pitch what you're buying to ${activePersonaMeta.shortLabel} before you pay.`}
-              </p>
-
-              {handoffLoading && (
-                <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-xs font-medium text-ink">
-                  <LoaderCircle className="size-3.5 animate-spin text-signal" aria-hidden="true" />
-                  Connecting to live voice…
-                </div>
-              )}
-
-              {error && (
-                <p
-                  role="alert"
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-danger"
-                >
-                  <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-                  {error}
-                </p>
-              )}
+                {activePersonaMeta.emoji}
+              </span>
             </div>
 
-            {/* Quiet Gemini-style Suggestion Rows (no card grid clutter) */}
-            <div className="mt-10 flex flex-col gap-1">
+            <h1 className="mt-5 text-[26px] font-bold leading-[1.18] tracking-[-0.025em] text-ink">
+              {handoffLoading
+                ? `Briefing ${activePersonaMeta.shortLabel}…`
+                : `Convince ${activePersonaMeta.shortLabel} before you pay.`}
+            </h1>
+            <p className="mt-2 max-w-[290px] text-[13.5px] leading-relaxed text-ink-soft">
+              {handoffLoading
+                ? "Loading exact caught fees & EMI math from your X-Ray scan."
+                : "Mic starts hands-free automatically — defend your purchase in 3 turns or it gets locked in your Vault."}
+            </p>
+
+            {/* 3-Persona Tactile Switcher */}
+            <div className="mt-5 inline-flex rounded-full bg-surface p-1 ring-1 ring-line/70">
+              {PARENT_PERSONAS.map((p) => {
+                const meta = PERSONA_META[p];
+                const selected = persona === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    disabled={busy || handoffLoading}
+                    onClick={() => setPersona(p)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      selected
+                        ? "bg-white text-ink shadow-sm"
+                        : "text-ink-soft hover:text-ink"
+                    }`}
+                  >
+                    {meta.emoji} {meta.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Compact Language Pill */}
+            <button
+              type="button"
+              onClick={() => setLangSheetOpen(true)}
+              className="mt-2.5 inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-ink-soft transition hover:bg-surface hover:text-ink"
+            >
+              Speaking in <strong className="text-ink">{activeLangLabel}</strong>
+              <ChevronDown className="size-3.5" aria-hidden="true" />
+            </button>
+
+            {/* ONE Unmistakable Live Call Button */}
+            <button
+              type="button"
+              disabled={busy || handoffLoading}
+              onClick={() => void launchCourt()}
+              className="mt-6 inline-flex w-full max-w-[280px] items-center justify-center gap-2.5 rounded-full bg-[#16a34a] px-7 py-4 text-[16px] font-bold text-white shadow-[0_14px_30px_-10px_rgba(22,163,74,0.55)] transition hover:bg-[#15803d] active:scale-[0.98] disabled:opacity-65"
+            >
+              {busy || handoffLoading ? (
+                <>
+                  <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+                  {handoffLoading ? "Opening briefing…" : busyLabel}
+                </>
+              ) : (
+                <>
+                  <Phone className="size-5" aria-hidden="true" />
+                  Start Voice Court
+                </>
+              )}
+            </button>
+            <p className="mt-2 text-[11px] text-ink-soft">
+              Hands-free mic · Mute anytime · No typing needed
+            </p>
+
+            {error && (
+              <p
+                role="alert"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-danger"
+              >
+                <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                {error}
+              </p>
+            )}
+          </div>
+
+          {/* Distinct PapaPay Tools & Quick Cases (NOT chatbot prompts) */}
+          <div className="mt-6 space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <Link
+                href="/xray"
+                className="flex items-center gap-2.5 rounded-2xl bg-surface p-3.5 ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.98]"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-signal shadow-sm">
+                  <ScanSearch className="size-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-bold text-ink">Trap X-Ray</span>
+                  <span className="block truncate text-[10.5px] text-ink-soft">
+                    Scan EMI &amp; fees
+                  </span>
+                </span>
+              </Link>
+
+              <Link
+                href="/vault"
+                className="flex items-center gap-2.5 rounded-2xl bg-surface p-3.5 ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.98]"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-leaf shadow-sm">
+                  <Lock className="size-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-bold text-ink">Papa&apos;s Vault</span>
+                  <span className="block truncate text-[10.5px] text-ink-soft">
+                    {rejectedCount} blocked · {approvedCount} ok
+                  </span>
+                </span>
+              </Link>
+            </div>
+
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <span className="shrink-0 text-[10.5px] font-semibold uppercase tracking-wide text-ink-soft">
+                Try:
+              </span>
               {DEMO_SCENARIOS.slice(0, 3).map((s, idx) => {
                 const Icon = SCENARIO_ICON[idx] ?? Headphones;
                 return (
@@ -624,50 +967,42 @@ export default function PapaPayHome() {
                     type="button"
                     disabled={busy || handoffLoading}
                     onClick={() => handlePreset(s)}
-                    className="flex items-center gap-3.5 rounded-2xl px-2.5 py-3 text-left transition hover:bg-black/[0.03] active:scale-[0.99] disabled:opacity-50"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-medium text-ink ring-1 ring-line transition hover:ring-ink/30 active:scale-95 disabled:opacity-50"
                   >
-                    <Icon className="size-[19px] shrink-0 text-ink/75" strokeWidth={1.7} aria-hidden="true" />
-                    <span className="text-[14.5px] font-normal text-ink">
-                      {s.badge} ·{" "}
-                      <span className="font-medium">{formatInr(s.amountInr)}</span>
-                    </span>
+                    <Icon className="size-3.5 text-ink-soft" aria-hidden="true" />
+                    {s.badge} · {formatInr(s.amountInr)}
                   </button>
                 );
               })}
-              <Link
-                href="/xray"
-                className="flex items-center gap-3.5 rounded-2xl px-2.5 py-3 text-left transition hover:bg-black/[0.03] active:scale-[0.99]"
-              >
-                <ScanSearch className="size-[19px] shrink-0 text-ink/75" strokeWidth={1.7} aria-hidden="true" />
-                <span className="text-[14.5px] font-normal text-ink">
-                  X-Ray a checkout or EMI trap
-                </span>
-              </Link>
             </div>
           </div>
-        ) : (
-          /* ---------------- ACTIVE CONVERSATION (Screen 3) ---------------- */
-          <div className="flex flex-col gap-4 pt-3">
-            {/* Compact Status & Approval Bar */}
-            <div className="sticky top-0 z-10 -mx-1 rounded-2xl bg-paper/85 px-3 py-2.5 backdrop-blur-md">
+        </main>
+      ) : (
+        /* ================================================================= */
+        /*  ACTIVE HANDS-FREE LIVE VOICE CALL COURTROOM                      */
+        /* ================================================================= */
+        <main className="relative z-10 flex flex-1 flex-col justify-between px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
+          {/* Compact Case & Prism Approval Meter */}
+          <div className="space-y-2.5">
+            <div className="rounded-2xl bg-surface/90 px-3.5 py-2.5 ring-1 ring-line/60">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="truncate font-semibold text-ink">
                   {hasDetectedItem
                     ? `${session.itemName} · ${formatInr(session.amountInr)}`
-                    : `Tell ${activePersonaMeta.shortLabel} what you're buying`}
+                    : "Tell what you're buying & ₹ price"}
                 </span>
                 <span className="shrink-0 font-mono text-[11px] text-ink-soft">
-                  {Math.min(3, userTurns)}/3
+                  Turn {Math.min(3, userTurns)}/3
                 </span>
               </div>
               <div className="mt-2 flex items-center gap-2.5">
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-line/50">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${meterColor}`}
                     style={{ width: `${approvalPct}%` }}
                   />
                 </div>
-                <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">
+                <span className="shrink-0 font-mono text-xs font-bold text-ink">
                   {approvalPct}%
                   {latestPrism && latestPrism.approvalDelta !== 0 && (
                     <span
@@ -675,13 +1010,13 @@ export default function PapaPayHome() {
                         latestPrism.approvalDelta > 0 ? "text-leaf" : "text-danger"
                       }`}
                     >
-                      {latestPrism.approvalDelta > 0 ? "+" : ""}
-                      {latestPrism.approvalDelta}
+                      ({latestPrism.approvalDelta > 0 ? "+" : ""}
+                      {latestPrism.approvalDelta})
                     </span>
                   )}
                 </span>
                 {latestPrism && latestPrism.latencyMs > 0 && (
-                  <span className="hidden items-center gap-0.5 font-mono text-[10px] text-ink-soft sm:inline-flex">
+                  <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-ink-soft">
                     <Zap className="size-3 text-amber-500" aria-hidden="true" />
                     {latestPrism.latencyMs}ms
                   </span>
@@ -691,456 +1026,383 @@ export default function PapaPayHome() {
 
             {/* Collapsible X-Ray Case Brief */}
             {session.trapContext && (
-              <details className="group rounded-2xl border border-amber-200/80 bg-amber-50/75 text-left">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-amber-950 [&::-webkit-details-marker]:hidden">
+              <details className="group rounded-2xl border border-amber-200/80 bg-amber-50/80 text-left">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2 text-[11px] font-semibold text-amber-950 [&::-webkit-details-marker]:hidden">
                   <span className="inline-flex items-center gap-1.5">
                     <ScanSearch className="size-3.5 shrink-0 text-amber-700" aria-hidden="true" />
-                    X-Ray Case Brief
-                    <span className="font-normal text-amber-900/70">
-                      · caught fees loaded
-                    </span>
+                    X-Ray Case Brief · caught fees loaded
                   </span>
                   <ChevronDown
                     className="size-3.5 shrink-0 text-amber-700 transition-transform group-open:rotate-180"
                     aria-hidden="true"
                   />
                 </summary>
-                <div className="border-t border-amber-200/60 px-3.5 py-2.5">
-                  <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-amber-950/90">
+                <div className="border-t border-amber-200/60 px-3.5 py-2">
+                  <pre className="whitespace-pre-wrap break-words font-mono text-[10.5px] leading-relaxed text-amber-950/90">
                     {session.trapContext}
                   </pre>
                 </div>
               </details>
             )}
-
-            {/* Clean Chat Messages (Gemini iOS cadence) */}
-            <div className="flex flex-col gap-5 pt-1">
-              {session.turns.map((turn, idx) => {
-                const isLatestParent =
-                  turn.role === "parent" &&
-                  lastParentTurn?.turnNumber === turn.turnNumber &&
-                  lastParentTurn?.createdAt === turn.createdAt;
-
-                if (turn.role === "user") {
-                  return (
-                    <div key={`turn-${idx}`} className="flex justify-end">
-                      <div className="max-w-[82%] rounded-[24px] bg-surface px-4 py-2.5 text-[15px] leading-relaxed text-ink">
-                        {turn.text}
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div key={`turn-${idx}`} className="flex items-start gap-3">
-                    <div className="relative mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-lg">
-                      {isLatestParent && isSpeaking && (
-                        <span
-                          aria-hidden="true"
-                          className="hg-rec-ring absolute inset-0 rounded-full border border-signal"
-                        />
-                      )}
-                      <span aria-hidden="true">{activePersonaMeta.emoji}</span>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[15.5px] leading-[1.6] text-ink">
-                        {turn.text}
-                      </p>
-                      {isLatestParent && turn.audioBase64 && (
-                        <button
-                          type="button"
-                          onClick={replayLatestAudio}
-                          className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-[11px] font-medium text-ink-soft transition hover:text-ink"
-                        >
-                          <Volume2 className="size-3.5" aria-hidden="true" />
-                          {isSpeaking ? "Speaking…" : "Replay voice"}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {busy && (
-                <div className="flex items-center gap-3 text-xs text-ink-soft" role="status">
-                  <div className="flex size-8 items-center justify-center rounded-full bg-surface">
-                    <LoaderCircle className="size-4 animate-spin text-signal" aria-hidden="true" />
-                  </div>
-                  <span>{busyLabel || `${activePersonaMeta.shortLabel} is thinking…`}</span>
-                </div>
-              )}
-
-              {/* Final Verdict Sheet Card */}
-              {session.verdict !== "active" && (
-                <div className="mt-2 rounded-[28px] bg-surface p-5 text-center shadow-sm">
-                  <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-paper shadow-sm">
-                    {session.verdict === "approved" ? (
-                      <ShieldCheck className="size-5 text-leaf" aria-hidden="true" />
-                    ) : (
-                      <Lock className="size-5 text-danger" aria-hidden="true" />
-                    )}
-                  </div>
-                  <h2 className="mt-3 text-lg font-semibold text-ink">
-                    {session.verdict === "approved"
-                      ? "Spend Pass Approved"
-                      : session.amountSavedInr > 0
-                        ? `Blocked · ${formatInr(session.amountSavedInr)} Saved`
-                        : "Purchase Rejected"}
-                  </h2>
-                  <p className="mt-1 text-xs text-ink-soft">
-                    {session.verdict === "approved"
-                      ? `${activePersonaMeta.shortLabel} cleared this purchase.`
-                      : `Added to Papa's Vault instead of leaving your bank.`}
-                  </p>
-
-                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                    <button
-                      type="button"
-                      onClick={endCourt}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-signal px-5 py-3 text-sm font-semibold text-white transition hover:bg-signal-ink active:scale-[0.98]"
-                    >
-                      <RotateCcw className="size-4" aria-hidden="true" />
-                      New Court
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void copyRoast()}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-paper px-5 py-3 text-sm font-semibold text-ink ring-1 ring-line transition hover:bg-white active:scale-[0.98]"
-                    >
-                      {copiedRoast ? (
-                        <>
-                          <Check className="size-4 text-leaf" aria-hidden="true" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="size-4" aria-hidden="true" />
-                          Copy Roast
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {error && (
-                <p
-                  role="alert"
-                  className="inline-flex items-center gap-1.5 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-danger"
-                >
-                  <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-                  {error}
-                </p>
-              )}
-
-              <div ref={feedEndRef} />
-            </div>
           </div>
-        )}
-      </div>
 
-      {/* Hidden Audio Player for auto-play + replay */}
-      {lastParentTurn?.audioBase64 && (
-        <audio
-          ref={audioRef}
-          key={`${session?.id ?? "none"}-${lastParentTurn.turnNumber}-${lastParentTurn.createdAt}`}
-          autoPlay
-          playsInline
-          onPlay={() => setIsSpeaking(true)}
-          onEnded={() => setIsSpeaking(false)}
-          onPause={() => setIsSpeaking(false)}
-          src={`data:audio/mpeg;base64,${lastParentTurn.audioBase64}`}
-          className="sr-only"
-        />
-      )}
-
-      {/* Floating Scroll-to-Bottom Button (Screen 3) */}
-      {session && showScrollBtn && (
-        <button
-          type="button"
-          onClick={scrollToBottom}
-          aria-label="Scroll to latest message"
-          className="pp-ios-circle fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom))] left-1/2 z-30 flex size-9 -translate-x-1/2 items-center justify-center rounded-full text-ink transition active:scale-95"
-        >
-          <ArrowDown className="size-4" aria-hidden="true" />
-        </button>
-      )}
-
-      {/* ================================================================= */}
-      {/*  SIGNATURE FLOATING iOS PILL DOCK (Screens 2 & 3)                 */}
-      {/* ================================================================= */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:max-w-lg">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submitTextExcuse();
-          }}
-          className="pp-ios-pill pointer-events-auto flex items-center gap-1 rounded-full px-2 py-1.5"
-        >
-          {/* Left '+' Button -> opens iOS Tool Sheet (Screen 4) */}
-          <button
-            type="button"
-            onClick={() => setPlusSheetOpen(true)}
-            aria-label="More actions"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink/80 transition hover:bg-surface active:scale-95"
-          >
-            <Plus className="size-5" strokeWidth={1.9} aria-hidden="true" />
-          </button>
-
-          {/* Text Input */}
-          <input
-            type="text"
-            value={excuseText}
-            disabled={busy || recording || (session !== null && session.verdict !== "active")}
-            onChange={(e) => setExcuseText(e.target.value)}
-            placeholder={
-              recording
-                ? "Listening…"
-                : session
-                  ? session.verdict === "active"
-                    ? `Reply to ${activePersonaMeta.shortLabel}…`
-                    : "Case closed — start new court"
-                  : `Ask ${activePersonaMeta.shortLabel}`
-            }
-            className="min-w-0 flex-1 bg-transparent px-1.5 py-2 text-[15.5px] text-ink placeholder:text-ink-soft/80 outline-none disabled:opacity-60"
-          />
-
-          {/* Mic Record Button */}
-          {recording ? (
-            <button
-              type="button"
-              onClick={stopVoiceDefense}
-              aria-label="Stop recording and send"
-              className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-danger text-white shadow-sm transition active:scale-95"
-            >
-              <span
-                aria-hidden="true"
-                className="hg-rec-ring absolute inset-0 rounded-full border-2 border-danger"
-              />
-              <Square className="relative size-4 fill-current" aria-hidden="true" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={busy || (session !== null && session.verdict !== "active")}
-              onClick={() => void startVoiceDefense()}
-              aria-label="Speak by voice"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink/80 transition hover:bg-surface active:scale-95 disabled:opacity-40"
-            >
-              <Mic className="size-[19px]" strokeWidth={1.85} aria-hidden="true" />
-            </button>
-          )}
-
-          {/* Far-right Primary Action: Send (if typing) OR Live Wave Start/Replay */}
-          {excuseText.trim().length > 0 ? (
-            <button
-              type="submit"
-              disabled={busy || recording}
-              aria-label="Send message"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-signal text-white shadow-sm transition hover:bg-signal-ink active:scale-95 disabled:opacity-50"
-            >
-              <ArrowUp className="size-[19px]" strokeWidth={2.2} aria-hidden="true" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={busy || handoffLoading || recording}
-              onClick={() => {
-                if (!session) {
-                  void launchCourt();
-                } else if (lastParentTurn?.audioBase64) {
-                  replayLatestAudio();
-                } else {
-                  void startVoiceDefense();
-                }
-              }}
-              aria-label={!session ? "Start voice court" : "Replay voice"}
-              title={!session ? "Start Court" : "Replay voice"}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e3eeff] text-[#174ea6] transition hover:bg-[#d2e3fc] active:scale-95 disabled:opacity-50"
-            >
-              {busy || handoffLoading ? (
-                <LoaderCircle className="size-[18px] animate-spin" aria-hidden="true" />
-              ) : (
-                <AudioLines className="size-[19px]" strokeWidth={2} aria-hidden="true" />
+          {/* Center Calling Stage — Big Avatar + Live Subtitle Caption */}
+          <div className="my-4 flex flex-col items-center text-center">
+            <div className="relative flex size-32 items-center justify-center">
+              {(isSpeaking || (recording && speechDetected)) && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={`hg-rec-ring absolute inset-0 rounded-full border-2 ${
+                      isSpeaking ? "border-signal" : "border-[#16a34a]"
+                    }`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`hg-rec-ring hg-rec-ring-delay absolute inset-0 rounded-full border-2 ${
+                      isSpeaking ? "border-signal" : "border-[#16a34a]"
+                    }`}
+                  />
+                </>
               )}
-            </button>
-          )}
-        </form>
-        <p className="mt-1.5 text-center font-mono text-[10px] text-ink-soft/75">
-          {rejectedCount} blocked · {approvedCount} approved · {formatInr(vaultSavedInr)} saved
-        </p>
-      </div>
+              <span
+                className={`relative flex size-24 items-center justify-center rounded-full bg-white text-6xl shadow-[0_14px_40px_-10px_rgba(17,19,24,0.18)] ring-4 transition-transform duration-300 ${
+                  isSpeaking
+                    ? "scale-105 ring-signal/35"
+                    : recording
+                      ? "ring-[#16a34a]/35"
+                      : "ring-surface"
+                }`}
+                aria-hidden="true"
+              >
+                {activePersonaMeta.emoji}
+              </span>
+            </div>
 
-      {/* ================================================================= */}
-      {/*  LEFT MENU DRAWER                                                 */}
-      {/* ================================================================= */}
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-ink-soft">
+              {activePersonaMeta.label} · {activeLangLabel}
+            </p>
+
+            {/* Live Status Pill + Real-time Mic Level Bar */}
+            <div className="mt-1.5 inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-xs font-medium text-ink">
+              <span
+                className={`size-2 rounded-full ${
+                  recording
+                    ? "animate-pulse bg-[#16a34a]"
+                    : isSpeaking
+                      ? "animate-pulse bg-signal"
+                      : busy
+                        ? "animate-pulse bg-amber-500"
+                        : micMuted
+                          ? "bg-danger"
+                          : "bg-ink-soft/40"
+                }`}
+              />
+              <span>{liveStatusText}</span>
+              {recording && (
+                <span className="flex h-3 items-center gap-0.5" aria-hidden="true">
+                  {[0.35, 0.7, 1, 0.55].map((mult, i) => (
+                    <span
+                      key={i}
+                      className="w-0.5 rounded-full bg-[#16a34a] transition-all duration-75"
+                      style={{
+                        height: `${Math.max(3, Math.round(micLevel * mult * 14))}px`,
+                      }}
+                    />
+                  ))}
+                </span>
+              )}
+            </div>
+
+            {/* Crystal-clear Live Subtitle Caption */}
+            {lastParentTurn && (
+              <div className="mt-4 w-full rounded-3xl bg-white/95 px-4 py-3.5 text-left shadow-[0_6px_24px_-10px_rgba(17,19,24,0.1)] ring-1 ring-line/70">
+                <p className="text-[15px] leading-[1.55] text-ink">
+                  {lastParentTurn.text}
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  {autoplayBlocked ? (
+                    <button
+                      type="button"
+                      onClick={replayLatestAudio}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-signal px-3 py-1 text-[11px] font-semibold text-white shadow-sm"
+                    >
+                      <Volume2 className="size-3.5" aria-hidden="true" />
+                      Tap to hear &amp; start mic
+                    </button>
+                  ) : (
+                    lastParentTurn.audioBase64 && (
+                      <button
+                        type="button"
+                        onClick={replayLatestAudio}
+                        className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-soft hover:text-ink"
+                      >
+                        <Volume2 className="size-3" aria-hidden="true" />
+                        Replay
+                      </button>
+                    )
+                  )}
+
+                  {isSpeaking && (
+                    <button
+                      type="button"
+                      onClick={interruptAndSpeak}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#16a34a]/10 px-2.5 py-1 text-[11px] font-semibold text-[#15803d]"
+                    >
+                      <Mic className="size-3" aria-hidden="true" />
+                      Interrupt &amp; speak
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Collapsible Transcript */}
+            {session.turns.length > 1 && (
+              <details className="mt-2.5 w-full rounded-2xl bg-surface/70 text-left">
+                <summary className="cursor-pointer px-3.5 py-2 text-[11px] font-medium text-ink-soft">
+                  Show transcript ({session.turns.length} turns)
+                </summary>
+                <ul className="max-h-36 space-y-1.5 overflow-y-auto px-3.5 pb-2.5 text-[11.5px]">
+                  {session.turns.map((t, i) => (
+                    <li key={i} className="text-ink-soft">
+                      <strong className="text-ink">
+                        {t.role === "user" ? "You: " : `${activePersonaMeta.shortLabel}: `}
+                      </strong>
+                      {t.text}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            {error && (
+              <p
+                role="alert"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-danger"
+              >
+                <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                {error}
+              </p>
+            )}
+          </div>
+
+          {/* Bottom Controls — Either Final Verdict Card OR Native Phone Call Controls */}
+          {session.verdict !== "active" ? (
+            <div className="rounded-[28px] bg-white p-5 text-center shadow-[0_12px_36px_-10px_rgba(17,19,24,0.14)] ring-1 ring-line/70">
+              <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-surface">
+                {session.verdict === "approved" ? (
+                  <ShieldCheck className="size-5 text-leaf" aria-hidden="true" />
+                ) : (
+                  <Lock className="size-5 text-danger" aria-hidden="true" />
+                )}
+              </div>
+              <h2 className="mt-2.5 text-lg font-bold text-ink">
+                {session.verdict === "approved"
+                  ? "Spend Pass Approved"
+                  : session.amountSavedInr > 0
+                    ? `Blocked · ${formatInr(session.amountSavedInr)} Saved`
+                    : "Purchase Rejected"}
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-soft">
+                {session.verdict === "approved"
+                  ? `${activePersonaMeta.shortLabel} cleared this purchase.`
+                  : "Locked inside Papa's Vault instead of leaving your bank."}
+              </p>
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  onClick={endCourt}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white transition active:scale-[0.98]"
+                >
+                  <RotateCcw className="size-4" aria-hidden="true" />
+                  New Call
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void copyRoast()}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-surface px-4 py-3 text-sm font-semibold text-ink transition active:scale-[0.98]"
+                >
+                  {copiedRoast ? (
+                    <>
+                      <Check className="size-4 text-leaf" aria-hidden="true" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-4" aria-hidden="true" />
+                      Copy Roast
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {/* Optional keyboard fallback input */}
+              {showTyping && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submitTextExcuse();
+                  }}
+                  className="pp-ios-pill flex items-center gap-2 rounded-full px-3 py-1.5"
+                >
+                  <input
+                    type="text"
+                    disabled={busy}
+                    value={excuseText}
+                    onChange={(e) => setExcuseText(e.target.value)}
+                    placeholder={`Type reply to ${activePersonaMeta.shortLabel}…`}
+                    className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-ink outline-none placeholder:text-ink-soft"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy || excuseText.trim().length < 2}
+                    aria-label="Send reply"
+                    className="flex size-9 items-center justify-center rounded-full bg-signal text-white disabled:opacity-45"
+                  >
+                    <Send className="size-4" aria-hidden="true" />
+                  </button>
+                </form>
+              )}
+
+              {/* True iOS Phone Call Control Dock */}
+              <div className="pp-ios-pill flex items-center justify-around rounded-full px-4 py-3">
+                {/* Mute / Unmute Mic (starts LIVE/UNMUTED!) */}
+                <button
+                  type="button"
+                  onClick={toggleMute}
+                  aria-label={micMuted ? "Unmute microphone" : "Mute microphone"}
+                  className="flex flex-col items-center gap-1"
+                >
+                  <span
+                    className={`flex size-12 items-center justify-center rounded-full transition active:scale-95 ${
+                      micMuted
+                        ? "bg-ink text-white"
+                        : recording
+                          ? "bg-[#16a34a] text-white shadow-sm"
+                          : "bg-surface text-ink"
+                    }`}
+                  >
+                    {micMuted ? (
+                      <MicOff className="size-5" aria-hidden="true" />
+                    ) : (
+                      <Mic className="size-5" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="text-[10px] font-medium text-ink-soft">
+                    {micMuted ? "Unmute" : "Mute"}
+                  </span>
+                </button>
+
+                {/* Manual Send-now button while recording, else Keyboard toggle */}
+                {recording ? (
+                  <button
+                    type="button"
+                    onClick={sendRecordingNow}
+                    aria-label="Send spoken answer now"
+                    className="flex flex-col items-center gap-1"
+                  >
+                    <span className="flex size-12 items-center justify-center rounded-full bg-signal text-white shadow-sm transition active:scale-95">
+                      <Send className="size-5" aria-hidden="true" />
+                    </span>
+                    <span className="text-[10px] font-semibold text-signal-ink">
+                      Send now
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowTyping((v) => !v)}
+                    aria-label="Toggle keyboard typing"
+                    className="flex flex-col items-center gap-1"
+                  >
+                    <span
+                      className={`flex size-12 items-center justify-center rounded-full transition active:scale-95 ${
+                        showTyping ? "bg-signal text-white" : "bg-surface text-ink"
+                      }`}
+                    >
+                      <Keyboard className="size-5" aria-hidden="true" />
+                    </span>
+                    <span className="text-[10px] font-medium text-ink-soft">
+                      Type
+                    </span>
+                  </button>
+                )}
+
+                {/* Red End Call Button */}
+                <button
+                  type="button"
+                  onClick={endCourt}
+                  aria-label="End voice court"
+                  className="flex flex-col items-center gap-1"
+                >
+                  <span className="flex size-12 items-center justify-center rounded-full bg-danger text-white shadow-sm transition active:scale-95">
+                    <PhoneOff className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[10px] font-medium text-ink-soft">
+                    End
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
+      )}
+
+      {/* Left Menu Drawer */}
       <IosMenuDrawer open={menuOpen} active="courtroom" onClose={() => setMenuOpen(false)} />
 
-      {/* ================================================================= */}
-      {/*  '+' TOOLS BOTTOM SHEET (exact Screen 4 layout)                   */}
-      {/* ================================================================= */}
-      {plusSheetOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Quick tools">
+      {/* Compact Language Picker Bottom Sheet */}
+      {langSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Choose language"
+        >
           <button
             type="button"
-            aria-label="Close tools sheet"
-            onClick={() => setPlusSheetOpen(false)}
+            aria-label="Close language picker"
+            onClick={() => setLangSheetOpen(false)}
             className="fixed inset-0 bg-ink/25 backdrop-blur-[2px]"
           />
           <div className="pp-sheet-up pp-sheet-shadow relative z-10 w-full max-w-md rounded-t-[32px] bg-paper px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 sm:max-w-lg">
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink/15" aria-hidden="true" />
-
-            {/* 3 Chunky Rounded Top Tiles (Photos / Camera / Avatar style) */}
-            <div className="grid grid-cols-3 gap-2.5">
-              <Link
-                href="/xray"
-                onClick={() => setPlusSheetOpen(false)}
-                className="flex flex-col items-center justify-center gap-2 rounded-[24px] bg-surface px-2 py-5 text-center transition hover:bg-black/[0.06] active:scale-[0.98]"
-              >
-                <Camera className="size-5 text-ink" strokeWidth={1.7} aria-hidden="true" />
-                <span className="text-[13px] font-medium text-ink">Scan Bill</span>
-              </Link>
-              <Link
-                href="/xray"
-                onClick={() => setPlusSheetOpen(false)}
-                className="flex flex-col items-center justify-center gap-2 rounded-[24px] bg-surface px-2 py-5 text-center transition hover:bg-black/[0.06] active:scale-[0.98]"
-              >
-                <Calculator className="size-5 text-ink" strokeWidth={1.7} aria-hidden="true" />
-                <span className="text-[13px] font-medium text-ink">EMI X-Ray</span>
-              </Link>
-              <Link
-                href="/vault"
-                onClick={() => setPlusSheetOpen(false)}
-                className="flex flex-col items-center justify-center gap-2 rounded-[24px] bg-surface px-2 py-5 text-center transition hover:bg-black/[0.06] active:scale-[0.98]"
-              >
-                <Lock className="size-5 text-ink" strokeWidth={1.7} aria-hidden="true" />
-                <span className="text-[13px] font-medium text-ink">Vault</span>
-              </Link>
-            </div>
-
-            {/* Clean Action Rows */}
-            <div className="mt-4 flex flex-col divide-y divide-line/60">
-              <button
-                type="button"
-                onClick={() => {
-                  setPlusSheetOpen(false);
-                  setPersonaSheetOpen(true);
-                }}
-                className="flex items-center gap-3.5 py-3.5 text-left transition hover:opacity-80"
-              >
-                <span className="text-xl" aria-hidden="true">{activePersonaMeta.emoji}</span>
-                <span className="min-w-0">
-                  <span className="block text-[14.5px] font-medium text-ink">
-                    Switch Persona &amp; Language
-                  </span>
-                  <span className="block text-xs text-ink-soft">
-                    Currently {activePersonaMeta.label} · {activeLangLabel}
-                  </span>
-                </span>
-              </button>
-
-              {DEMO_SCENARIOS.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => handlePreset(s)}
-                  className="flex items-center gap-3.5 py-3.5 text-left transition hover:opacity-80"
-                >
-                  <ScanSearch className="size-[19px] shrink-0 text-ink/75" strokeWidth={1.7} aria-hidden="true" />
-                  <span className="min-w-0">
-                    <span className="block text-[14.5px] font-medium text-ink">
-                      {s.badge} ({formatInr(s.amountInr)})
-                    </span>
-                    <span className="block truncate text-xs text-ink-soft">
-                      {s.itemName}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/*  PERSONA & LANGUAGE BOTTOM SHEET (Screen 1 bottom sheet feel)     */}
-      {/* ================================================================= */}
-      {personaSheetOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Choose persona and language">
-          <button
-            type="button"
-            aria-label="Close selector"
-            onClick={() => setPersonaSheetOpen(false)}
-            className="fixed inset-0 bg-ink/25 backdrop-blur-[2px]"
-          />
-          <div className="pp-sheet-up pp-sheet-shadow relative z-10 w-full max-w-md rounded-t-[32px] bg-surface px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 sm:max-w-lg">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/15" aria-hidden="true" />
             <div className="flex items-center justify-between pb-3">
-              <h2 className="text-base font-semibold text-ink">Who&apos;s on the call?</h2>
+              <h2 className="text-base font-semibold text-ink">Call language</h2>
               <button
                 type="button"
-                onClick={() => setPersonaSheetOpen(false)}
+                onClick={() => setLangSheetOpen(false)}
                 aria-label="Close"
-                className="flex size-8 items-center justify-center rounded-full bg-paper text-ink-soft"
+                className="flex size-8 items-center justify-center rounded-full bg-surface text-ink-soft"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
             </div>
-
-            <div className="space-y-2">
-              {PARENT_PERSONAS.map((p) => {
-                const meta = PERSONA_META[p];
-                const selected = persona === p;
+            <div className="grid grid-cols-2 gap-2">
+              {PAPAPAY_LANGUAGES.map((l) => {
+                const selected = language === l.code;
                 return (
                   <button
-                    key={p}
+                    key={l.code}
                     type="button"
-                    onClick={() => setPersona(p)}
-                    className={`flex w-full items-center gap-3.5 rounded-2xl bg-paper px-4 py-3.5 text-left transition ${
-                      selected ? "ring-2 ring-signal" : "ring-1 ring-line"
+                    onClick={() => {
+                      setLanguage(l.code);
+                      setLangSheetOpen(false);
+                    }}
+                    className={`rounded-2xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                      selected
+                        ? "bg-signal text-white"
+                        : "bg-surface text-ink hover:bg-black/[0.06]"
                     }`}
                   >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface text-2xl">
-                      {meta.emoji}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-ink">
-                        {meta.label}
-                      </span>
-                      <span className="block text-xs text-ink-soft">
-                        {meta.tagline}
-                      </span>
-                    </span>
-                    {selected && (
-                      <Check className="size-4 shrink-0 text-signal" aria-hidden="true" />
-                    )}
+                    {l.label}
                   </button>
                 );
               })}
             </div>
-
-            <label className="mt-4 block text-xs font-medium text-ink-soft">
-              Language
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as PapaPayLanguage)}
-                className="mt-1.5 w-full rounded-2xl border border-line bg-paper px-3.5 py-2.5 text-sm font-medium text-ink outline-none focus:border-signal"
-              >
-                {PAPAPAY_LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <button
-              type="button"
-              onClick={() => setPersonaSheetOpen(false)}
-              className="mt-4 w-full rounded-full bg-signal py-3 text-sm font-semibold text-white transition hover:bg-signal-ink active:scale-[0.99]"
-            >
-              Done
-            </button>
           </div>
         </div>
       )}

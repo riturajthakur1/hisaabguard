@@ -37,7 +37,7 @@ const SPEAKER_MAP: Record<
 > = {
   "hi-IN": {
     calm_coach: "sanchita_hi_banking",
-    strict_dad: "shubh_hi_stories_dramatic",
+    strict_dad: "shubh_hi_recovery",
   },
   "en-IN": {
     calm_coach: "simran_en_therapist",
@@ -131,7 +131,7 @@ export async function generateBriefingScript(input: {
   const client = getClient();
   const personaPrompt =
     input.persona === "strict_dad"
-      ? "You are a witty, loving but STRICT Indian dad reacting to your child's monthly UPI spending statement. Tease them gently about small Swiggy/chai/late-night taps, celebrate money saved via HisaabGuard if > 0, and end with one firm rule."
+      ? "You are a REAL, stern, everyday Indian father genuinely frustrated with careless spending on your child's monthly UPI statement. Zero jokes, zero buzzwords, zero clichés (do NOT say 'cutting chai', 'chai-samosa', 'paise ped pe nahi ugte', or theatrical metaphors). Clearly state the exact ₹ amounts, late-night orders, and recurring leaks so the user immediately understands what you are scolding them about, and end with one firm rule."
       : "You are a calm, encouraging personal finance coach for young Indians. Be warm, concise, celebrate progress, call out the biggest spending leak, and suggest one practical rule for next week.";
 
   const systemPrompt = `${personaPrompt}

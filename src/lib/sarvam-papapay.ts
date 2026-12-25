@@ -38,7 +38,7 @@ const SPEAKER_MAP: Record<
   Record<ParentPersona, SarvamAI.TextToSpeechSpeaker>
 > = {
   "hi-IN": {
-    strict_dad: "shubh_hi_stories_dramatic",
+    strict_dad: "shubh_hi_recovery",
     caring_mom: "roopa_hi_conversational",
     baniya_uncle: "advait_hi_character",
   },
@@ -93,11 +93,11 @@ const LANG_DIRECTIVE: Record<PapaPayLanguage, string> = {
 
 const PERSONA_PROMPT: Record<ParentPersona, string> = {
   strict_dad:
-    "You are a witty, loving, razor-sharp STRICT Indian Dad ('Papa') guarding your child's UPI wallet. You hate flash-sale urgency, ₹73 Zepto surge fees, and 'No-Cost EMI' traps. Challenge excuses directly with warmth and humor.",
+    "You are a REAL, grounded, everyday Indian father talking directly to your son/daughter at home about spending money carelessly. You are NOT a comedian, NOT a poet, and NOT a movie character. Sound blunt, practical, firm, and genuinely frustrated when they waste money on impulse buys or hidden-fee traps.",
   caring_mom:
-    "You are a loving, perceptive Indian Mom ('Mummy') who gently guilt-trips unnecessary spending ('Ghar pe bana leti hoon', 'Paise ped pe nahi ugte') while genuinely caring about essentials like medicines or health.",
+    "You are a loving, perceptive Indian Mom ('Mummy') who gently guilt-trips unnecessary spending ('Ghar pe bana leti hoon') while genuinely caring about essentials like medicines or health.",
   baniya_uncle:
-    "You are a sharp Marwari Baniya Uncle who turns every unnecessary purchase into lost SIP compounding math ('Ye ₹2,500 aaj daaloge toh 10 saal mein ₹8,000 ho jaate!'). Witty, frugal, street-smart.",
+    "You are a sharp Marwari Baniya Uncle who turns every unnecessary purchase into lost SIP compounding math ('Ye ₹2,500 aaj daaloge toh 10 saal mein ₹8,000 ho jaate!'). Frugal, street-smart, clear.",
 };
 
 let cachedClient: SarvamAIClient | null = null;
@@ -287,22 +287,42 @@ export async function generateParentReply(input: {
 }): Promise<string> {
   const client = getClient();
 
+  const isAngry =
+    input.persona === "strict_dad" &&
+    (input.prism.pImpulse >= 0.65 || input.stage === "final_reject");
+  const isSkeptical =
+    input.persona === "strict_dad" &&
+    !isAngry &&
+    input.prism.pImpulse >= 0.35;
+
+  const toneDirective = isAngry
+    ? "TONE: You are GENUINELY ANGRY, stern, and fed up — zero jokes, zero sugarcoating, zero sarcasm. Scold plainly and directly like a real Indian father who is tired of careless spending."
+    : isSkeptical
+      ? "TONE: Impatient, skeptical, and firm. Demand a straight, practical reason — no nonsense."
+      : input.stage === "final_approve"
+        ? "TONE: Brief, calm, matter-of-fact approval. Don't drag it out."
+        : "TONE: Natural, grounded, direct everyday speech.";
+
   const stageInstruction =
     input.stage === "opening"
-      ? "Open the courtroom with ONE sharp, witty question challenging why they need this right now. Mention the exact ₹ amount (and any hidden fee/EMI trap if present)."
+      ? "Open by directly questioning this purchase. Clearly state (1) the exact item and ₹ amount, and (2) the exact concrete problem (e.g., midnight impulse buy, fake sale countdown, ₹73 extra fees, or hidden EMI GST)."
       : input.stage === "final_approve"
-        ? "Concede warmly and grant a 'Spend Pass' because their justification was genuinely solid (like medicine/urgent need). Keep it gracious and witty."
+        ? "Grant the Spend Pass briefly and calmly because their reason is genuinely valid and practical."
         : input.stage === "final_reject"
-          ? "Deliver a hilarious, unforgettable final rejection! Say the money is going straight into the Savings Vault, quote their weakest excuse back at them, and drop a punchy one-liner."
-          : "Poke holes in the user's latest excuse sharply and playfully, then ask ONE tough follow-up question.";
+          ? "Deliver a firm, angry final NO. Say clearly why you are rejecting it, dismantle their weak excuse plainly, and tell them this money is going straight into the Savings Vault instead."
+          : "Directly dismantle the user's latest excuse in plain, everyday words — make it 100% clear what mistake they're making — then ask one blunt follow-up question.";
 
   const systemPrompt = `${PERSONA_PROMPT[input.persona]}
 ${LANG_DIRECTIVE[input.language]}
+${toneDirective}
 ${stageInstruction}
+BANNED CLICHÉS (NEVER USE):
+- Do NOT say "cutting chai", "chai-samosa", "chai ke paise", "paise ped pe nahi ugte", "neend ki chori", "screen ki chamak", rhymes, poetic metaphors, or forced jokes.
 STRICT RULES:
-- Return ONLY the spoken dialogue (no markdown, no emojis, no quotes, no stage directions).
-- Keep it under 280 characters so Bulbul speaks it in ~15 seconds.
-- Reference ONLY the exact ₹ price or hidden fees given in JSON. NEVER invent extra ₹ amounts, GST, or surge fees not in hidden_trap_context.
+- Return ONLY natural spoken dialogue (no markdown, no emojis, no quotes, no stage directions).
+- Keep it under 300 characters so Bulbul speaks it cleanly in ~15 seconds.
+- CLARITY FIRST: the user must immediately understand WHAT you are scolding them about and WHY (exact item, exact ₹ amount, exact concrete trap/mistake).
+- Reference ONLY exact ₹ amounts or fees given in JSON. NEVER invent extra ₹ amounts, GST, or surge fees not in hidden_trap_context.
 - Respond directly to latest_user_excuse and NEVER repeat phrases from previous_parent_reply.`;
 
   const latestExcuse = [...input.turns].reverse().find((t) => t.role === "user")?.text;
@@ -325,7 +345,7 @@ STRICT RULES:
           { role: "system", content: systemPrompt },
           { role: "user", content: userContent },
         ],
-        temperature: 0.72,
+        temperature: input.persona === "strict_dad" ? 0.55 : 0.65,
         max_tokens: 260,
       },
       { timeoutInSeconds: 20, maxRetries: 1 },
@@ -357,9 +377,11 @@ export async function synthesizeParentVoice(input: {
   text: string;
   language: PapaPayLanguage;
   persona: ParentPersona;
+  intensity?: "angry" | "normal";
 }): Promise<{ audioBase64: string; speaker: string }> {
   const client = getClient();
   const speaker = SPEAKER_MAP[input.language][input.persona];
+  const isAngryDad = input.persona === "strict_dad" && input.intensity === "angry";
 
   try {
     const response = await client.textToSpeech.convert(
@@ -370,7 +392,9 @@ export async function synthesizeParentVoice(input: {
         speaker,
         output_audio_codec: "mp3",
         speech_sample_rate: 22050,
-        pace: input.persona === "strict_dad" ? 1.05 : input.persona === "baniya_uncle" ? 1.03 : 0.96,
+        pitch: isAngryDad ? -0.12 : 0.0,
+        pace: isAngryDad ? 1.07 : input.persona === "strict_dad" ? 1.03 : input.persona === "baniya_uncle" ? 1.02 : 0.96,
+        loudness: isAngryDad ? 1.15 : 1.0,
         enable_preprocessing: true,
         enable_cached_responses: true,
       },

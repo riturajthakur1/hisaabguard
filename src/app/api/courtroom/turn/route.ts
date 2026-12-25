@@ -191,6 +191,7 @@ export async function POST(request: NextRequest) {
       text: replyText,
       language: session.language,
       persona: session.persona,
+      intensity: prism.pImpulse >= 0.65 || stage === "final_reject" ? "angry" : "normal",
     });
 
     const parentTurn: CourtroomTurn = {

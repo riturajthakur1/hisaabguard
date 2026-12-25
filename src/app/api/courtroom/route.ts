@@ -134,6 +134,7 @@ export async function POST(request: NextRequest) {
       text: openingText,
       language: input.language,
       persona: input.persona,
+      intensity: prism.pImpulse >= 0.65 ? "angry" : "normal",
     });
 
     const nowIso = new Date().toISOString();

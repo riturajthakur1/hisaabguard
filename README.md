@@ -61,6 +61,17 @@ Open http://localhost:3000 — zero DB config required locally (falls back to `.
 
 ---
 
+## Chrome Extension — *"Papa Peeks"* (15-Second Install)
+
+When you browse **Amazon.in, Flipkart, Myntra, Ajio, Croma, Nykaa, Meesho, Swiggy, Zomato, Zepto, or Blinkit**, Papa / Mummy / Uncle ji peeks up from the bottom-right corner with the exact live `₹` price and caught EMI/fee hints — and nudges you on your first **Buy Now / Proceed to Checkout** click (always bypassable with 1 click):
+
+1. Open `chrome://extensions` in Chrome.
+2. Turn on **Developer mode** (top right).
+3. Click **Load unpacked** and select the **`extension/`** folder from this repo.
+4. Click **Baat Karo** on any shopping page to open a floating `420×780` live voice-call window beside the tab!
+
+---
+
 ## Security & Verification
 
 ```bash

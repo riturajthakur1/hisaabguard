@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "PakkaLoon — Ask Before You Pay",
+  "version": "1.0.0",
+  "description": "Papa, Mummy, or Uncle ji peeks out on Amazon, Flipkart, Myntra, Swiggy & Zepto to talk you out of impulse buys and hidden fee traps.",
+  "permissions": ["storage"],
+  "icons": {
+    "16": "assets/pakkaloon-logo.jpg",
+    "48": "assets/pakkaloon-logo.jpg",
+    "128": "assets/pakkaloon-logo.jpg"
+  },
+  "action": {
+    "default_title": "PakkaLoon — Ask Before You Pay",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "assets/pakkaloon-logo.jpg",
+      "48": "assets/pakkaloon-logo.jpg",
+      "128": "assets/pakkaloon-logo.jpg"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.amazon.in/*",
+        "https://amazon.in/*",
+        "https://m.amazon.in/*",
+        "https://www.flipkart.com/*",
+        "https://flipkart.com/*",
+        "https://www.myntra.com/*",
+        "https://www.ajio.com/*",
+        "https://www.croma.com/*",
+        "https://www.nykaa.com/*",
+        "https://www.meesho.com/*",
+        "https://www.swiggy.com/*",
+        "https://www.zomato.com/*",
+        "https://www.zeptonow.com/*",
+        "https://blinkit.com/*"
+      ],
+      "js": ["scrapers.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/pakkaloon-logo.jpg",
+        "assets/dad-idle.jpg",
+        "assets/mom-idle.jpg",
+        "assets/uncle-idle.jpg"
+      ],
+      "matches": [
+        "https://www.amazon.in/*",
+        "https://amazon.in/*",
+        "https://m.amazon.in/*",
+        "https://www.flipkart.com/*",
+        "https://flipkart.com/*",
+        "https://www.myntra.com/*",
+        "https://www.ajio.com/*",
+        "https://www.croma.com/*",
+        "https://www.nykaa.com/*",
+        "https://www.meesho.com/*",
+        "https://www.swiggy.com/*",
+        "https://www.zomato.com/*",
+        "https://www.zeptonow.com/*",
+        "https://blinkit.com/*"
+      ]
+    }
+  ]
+}

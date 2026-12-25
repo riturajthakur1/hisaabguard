@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PakkaLoon</title>
+    <style>
+      * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      body {
+        width: 320px;
+        margin: 0;
+        padding: 16px;
+        background: #ffffff;
+        color: #18181b;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      .brand { display: flex; align-items: center; gap: 8px; }
+      .brand img { width: 26px; height: 26px; border-radius: 6px; object-fit: contain; }
+      .brand h1 {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 19px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .toggle {
+        position: relative;
+        width: 42px;
+        height: 24px;
+        display: inline-block;
+      }
+      .toggle input { opacity: 0; width: 0; height: 0; }
+      .slider {
+        position: absolute;
+        inset: 0;
+        background: #e6e3dc;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+      .slider:before {
+        content: "";
+        position: absolute;
+        width: 18px;
+        height: 18px;
+        left: 3px;
+        top: 3px;
+        background: #ffffff;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        transition: 0.2s;
+      }
+      .toggle input:checked + .slider { background: #293a18; }
+      .toggle input:checked + .slider:before { transform: translateX(18px); }
+      .label {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #5e5a54;
+        margin: 12px 0 6px;
+      }
+      .personas {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .p-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        padding: 9px 4px;
+        border-radius: 16px;
+        border: 1.5px solid #e6e3dc;
+        background: #f6f5f2;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 600;
+        color: #5e5a54;
+        transition: 0.16s;
+      }
+      .p-card img {
+        width: 40px;
+        height: 40px;
+        border-radius: 50% 50% 28% 28% / 44% 44% 24% 24%;
+        object-fit: cover;
+        object-position: top;
+      }
+      .p-card.active {
+        background: #ffffff;
+        border-color: #18181b;
+        color: #18181b;
+        box-shadow: 0 4px 12px rgba(24, 24, 27, 0.08);
+      }
+      select {
+        width: 100%;
+        padding: 9px 10px;
+        border-radius: 12px;
+        border: 1px solid #e6e3dc;
+        background: #f6f5f2;
+        color: #18181b;
+        font-size: 12.5px;
+        font-weight: 500;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        margin-top: 14px;
+      }
+      .btn-primary {
+        border: none;
+        border-radius: 999px;
+        padding: 10px 14px;
+        background: #293a18;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .btn-primary:hover { background: #1f2c12; }
+      .btn-secondary {
+        border: 1px solid #e6e3dc;
+        border-radius: 999px;
+        padding: 8px 14px;
+        background: #f6f5f2;
+        color: #18181b;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      details {
+        margin-top: 12px;
+        font-size: 11px;
+        color: #5e5a54;
+      }
+      details summary { cursor: pointer; }
+      details select { margin-top: 6px; font-size: 11.5px; }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div class="brand">
+        <img src="assets/pakkaloon-logo.jpg" alt="PakkaLoon" />
+        <h1>pakkaloon</h1>
+      </div>
+      <label class="toggle" title="Enable shopping peeks">
+        <input id="enabledToggle" type="checkbox" checked />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="label">Who peeks in?</div>
+    <div class="personas" id="personaGrid">
+      <button type="button" class="p-card" data-persona="strict_dad">
+        <img src="assets/dad-idle.jpg" alt="Papa" />
+        <span>Papa</span>
+      </button>
+      <button type="button" class="p-card" data-persona="caring_mom">
+        <img src="assets/mom-idle.jpg" alt="Mummy" />
+        <span>Mummy</span>
+      </button>
+      <button type="button" class="p-card" data-persona="baniya_uncle">
+        <img src="assets/uncle-idle.jpg" alt="Uncle ji" />
+        <span>Uncle ji</span>
+      </button>
+    </div>
+
+    <div class="label">Language</div>
+    <select id="languageSelect">
+      <option value="hi-IN">Hindi / Hinglish</option>
+      <option value="en-IN">English (India)</option>
+      <option value="mr-IN">Marathi</option>
+      <option value="ta-IN">Tamil</option>
+      <option value="te-IN">Telugu</option>
+      <option value="bn-IN">Bengali</option>
+      <option value="kn-IN">Kannada</option>
+      <option value="pa-IN">Punjabi</option>
+    </select>
+
+    <div class="actions">
+      <button type="button" class="btn-primary" id="startCallBtn">
+        📞 Start Voice Court
+      </button>
+      <button type="button" class="btn-secondary" id="openVaultBtn">
+        🔒 Open Vault
+      </button>
+    </div>
+
+    <details>
+      <summary>Server target</summary>
+      <select id="serverSelect">
+        <option value="https://hisaabguard.vercel.app">Production (hisaabguard.vercel.app)</option>
+        <option value="http://localhost:3000">Local Dev (localhost:3000)</option>
+      </select>
+    </details>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

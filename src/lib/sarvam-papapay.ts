@@ -40,12 +40,12 @@ const SPEAKER_MAP: Record<
   "hi-IN": {
     strict_dad: "shubh_hi_recovery",
     caring_mom: "roopa_hi_conversational",
-    baniya_uncle: "ratan_hi_customer_expressive",
+    baniya_uncle: "anand_hi_documentary",
   },
   "en-IN": {
     strict_dad: "shubh_en_recovery",
     caring_mom: "simran_en_therapist",
-    baniya_uncle: "dev_en_recovery",
+    baniya_uncle: "girish_en_documentary",
   },
   "mr-IN": {
     strict_dad: "mukul_mr_stories",
@@ -393,9 +393,9 @@ export async function synthesizeParentVoice(input: {
         speaker,
         output_audio_codec: "mp3",
         speech_sample_rate: 22050,
-        pitch: isUncle ? -0.18 : isAngryDad ? -0.12 : 0.0,
-        pace: isAngryDad ? 1.07 : isUncle ? 0.99 : input.persona === "strict_dad" ? 1.03 : 0.96,
-        loudness: isAngryDad ? 1.15 : isUncle ? 1.08 : 1.0,
+        pitch: isUncle ? -0.25 : isAngryDad ? -0.12 : 0.0,
+        pace: isAngryDad ? 1.07 : isUncle ? 1.08 : input.persona === "strict_dad" ? 1.03 : 0.96,
+        loudness: isAngryDad ? 1.15 : isUncle ? 1.1 : 1.0,
         enable_preprocessing: true,
         enable_cached_responses: true,
       },

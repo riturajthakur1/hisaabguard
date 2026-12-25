@@ -215,5 +215,59 @@ export const apiErrorSchema = z.object({
   retryAfterSeconds: z.number().int().positive().optional(),
 });
 
+/* -------------------------------------------------------------------------- */
+/*  Phase 2: Impulse Check (Sarvam Prism) & Receipt Scan (Document AI)        */
+/* -------------------------------------------------------------------------- */
+
+export const impulseCheckRequestSchema = z
+  .strictObject({
+    itemName: z.string().trim().min(1, "Enter what you're thinking of buying").max(100),
+    amountInr: amountInrSchema,
+    category: categorySchema,
+    reason: z.string().trim().max(240).optional(),
+  })
+  .strict();
+
+export const impulseDecisionPatchSchema = z
+  .strictObject({
+    id: z.uuid("id must be a valid UUID"),
+    decision: z.enum(["bought", "wait_24h", "skipped"]),
+  })
+  .strict();
+
+export const receiptLineItemSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  qty: z.preprocess((v) => {
+    const n = typeof v === "string" ? Number(v) : v;
+    return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 1;
+  }, z.number().positive().max(1000)).catch(1),
+  amountInr: flexibleAmountInrSchema.catch(0),
+});
+
+export const receiptHiddenFeeSchema = z.object({
+  label: z.string().trim().min(1).max(80),
+  amountInr: flexibleAmountInrSchema.catch(0),
+  reason: z.string().trim().min(1).max(180).catch("Extra fee detected on bill"),
+});
+
+export const llmReceiptExtractionSchema = z.object({
+  merchant: z.string().trim().min(1).max(80).catch("Unknown Merchant"),
+  receiptDate: z.string().trim().max(40).nullable().optional().catch(null),
+  category: z.enum(CATEGORIES).catch("Other"),
+  items: z.array(receiptLineItemSchema).max(60).catch([]),
+  hiddenFees: z.array(receiptHiddenFeeSchema).max(20).catch([]),
+  totalInr: flexibleAmountInrSchema,
+});
+
+export const patchGoalSchema = z
+  .strictObject({
+    id: z.uuid("id must be a valid UUID"),
+    name: z.string().trim().min(1).max(80).optional(),
+    targetInr: z.number().finite().positive().max(1_000_000_000).optional(),
+    savedInr: z.number().finite().min(0).max(1_000_000_000).optional(),
+  })
+  .strict();
+
 export type CreateTransactionInputParsed = z.infer<typeof createTransactionSchema>;
 export type LlmExpenseItem = z.infer<typeof llmExpenseItemSchema>;
+export type LlmReceiptExtraction = z.infer<typeof llmReceiptExtractionSchema>;

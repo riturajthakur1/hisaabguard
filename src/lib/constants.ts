@@ -55,6 +55,9 @@ export const VOICE_LANGUAGE_LABELS: Record<(typeof VOICE_LANGUAGE_CODES)[number]
 export const SARVAM_MODELS = {
   stt: "saaras:v4",
   chat: "sarvam-105b",
+  decisions: "sarvam-prism",
+  // Document AI Parse uses sarvam-vision-v1 as default (passing "sarvam-vision" returns 400 MODEL_INVALID).
+  docAi: "sarvam-vision-v1",
 } as const;
 
 /** Merchant/brand hints passed to Saaras v4 `keyterms` (max 50 items, 64 chars each). */
@@ -105,6 +108,12 @@ export const LIMITS = {
   maxMultipartBodyBytes: 2 * 1024 * 1024 + 64 * 1024,
   maxAudioDurationMs: 15_000,
   audioDurationGraceMs: 1_000,
+  /** Receipt / bill upload cap for Document AI (max 5 MB). */
+  maxReceiptBytes: 5 * 1024 * 1024,
+  maxReceiptMultipartBodyBytes: 5 * 1024 * 1024 + 64 * 1024,
+  /** Cap on OCR text passed to Sarvam 105B for line-item & hidden-fee extraction. */
+  maxOcrTextChars: 12_000,
+  maxReceiptParseTokens: 1600,
   /** UPI payment below this value counts as a "micro-spend". */
   microSpendThresholdInr: 500,
   workspaceCookieMaxAgeSeconds: 60 * 60 * 24 * 365,
@@ -113,6 +122,26 @@ export const LIMITS = {
   /** Bounded output tokens for the expense-extraction call (includes sarvam-105b reasoning tokens). */
   maxParseTokens: 1200,
 } as const;
+
+export const RECEIPT_RATE_LIMIT = {
+  limit: 8,
+  windowMs: 5 * 60 * 1000,
+} as const;
+
+export const IMPULSE_RATE_LIMIT = {
+  limit: 20,
+  windowMs: 5 * 60 * 1000,
+} as const;
+
+export const RECEIPT_MIME_ALLOWLIST = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+] as const;
+
+export const IMPULSE_ACTIONS = ["buy_now", "wait_24h", "skip"] as const;
+export const IMPULSE_DECISIONS = ["pending", "bought", "wait_24h", "skipped"] as const;
 
 export const VOICE_RATE_LIMIT = {
   limit: 6,

@@ -2,10 +2,10 @@
 
 > **Update this file at the end of every agent session.** It is the live baton passed between agents and days.
 
-- **Last Updated:** 2026-12-25 00:50 IST *(Phase 1 100% Complete — Update #1 Submitted!)*
-- **Current Phase:** **Phase 1 COMPLETE → Ready for Phase 2 (`phases/phase-2-day2-dec26.md`)**
-- **Overall Stage (Hackathon Rubric):** `started` (Update #1 submitted — pending 8:00 AM IST review)
-- **Active Next Action:** Start **Phase 2 (Dec 26)** — `Document AI` (`sarvam-vision`) bill scanner + `Sarvam Prism` (`sarvam-prism`) ~44 ms impulse guardian + Budget Envelopes + Social Post #1 *(target: 61 / 100 pts)*.
+- **Last Updated:** 2026-12-25 09:40 IST *(Phase 2 Code Complete — Pending Supabase SQL Migration & Live Test)*
+- **Current Phase:** **Phase 2 (`phases/phase-2-day2-dec26.md`) — Build Passing, Pending SQL & Push**
+- **Overall Stage (Hackathon Rubric):** `started` → ready for `building` (Update #2)
+- **Active Next Action:** Run `docs/supabase-phase2.sql` in Supabase SQL Editor, live-test `/impulse` (**Sarvam Prism**) and `/scan` (**Document AI**), push to GitHub (auto-deploys Vercel), then submit Leaderboard Update #2 + Social Post #1 *(target: 61/100 pts)*.
 - **Hard Deadline:** **Dec 30, 2026, 12:00 AM IST** (target final leaderboard update by **Dec 29, 5:00 PM IST** to clear the ~3h review window).
 
 ---
@@ -49,8 +49,8 @@
 |---|---|---|---|---|---|---|
 | 1 | Saaras (STT) | `saaras:v4` | [x] | [x] | [x] | Phase 1 |
 | 2 | Sarvam 105B (LLM) | `sarvam-105b` | [x] | [x] | [x] | Phase 1 |
-| 3 | Document AI (Vision) | `sarvam-vision` | [ ] | [ ] | [ ] | Phase 2 |
-| 4 | Sarvam Prism (Decisions) | `sarvam-prism` | [ ] | [ ] | [ ] | Phase 2 |
+| 3 | Document AI (Vision) | `sarvam-vision-v1` | [x] | [ ] | [x] | Phase 2 |
+| 4 | Sarvam Prism (Decisions) | `sarvam-prism` | [x] | [x] | [x] | Phase 2 |
 | 5 | Bulbul (TTS) | `bulbul:v4-flash` | [ ] | [ ] | [ ] | Phase 3 |
 
 ---
@@ -79,6 +79,7 @@ Log real bugs, docs mismatches, SDK rough edges, latency notes, and feature idea
 
 - *(Example format)* `[Product / SDK] [What happened] [Expected] [Suggestion]`
 - `[Sarvam 105B / completionsV2] With max_tokens=300 and omitted reasoning_effort, sarvam-105b consumed all 300 tokens in reasoning_content and returned empty content (finish_reason=length). Fixed by setting reasoning_effort: "low" and max_tokens: 1200. Suggestion: allow reasoning_effort: "none" on sarvam-105b for fast structured JSON extraction.`
+- `[Document AI / DocAiParseRequest] SDK docstring warns that passing model: "sarvam-vision" returns 400 MODEL_INVALID; must omit model or pass "sarvam-vision-v1". Also output_format must be "md" (not "markdown").`
 
 ---
 
@@ -101,3 +102,5 @@ Log real bugs, docs mismatches, SDK rough edges, latency notes, and feature idea
 | 2026-12-25 00:41 | Antigravity | Installed `@supabase/supabase-js` and wired Supabase Postgres adapter in `src/lib/db.ts` (alongside Turso + `local-json` fallback); updated `types.ts`, `schemas.ts`, `Dashboard.tsx`, `.env.example`; normalized Supabase URL origin | Live `/api/health` (`dbMode: "supabase"`, `sarvamConfigured: true`) & `/api/transactions` (14 seeded rows in Supabase) PASS; `lint` + `tsc` + `build` PASS | Init public GitHub repo, push Day 1 commit, deploy to Vercel with env vars, submit Leaderboard Update #1 (28/100 target) |
 | 2026-12-25 00:48 | Antigravity | Created public GitHub repo (`riturajthakur1/hisaabguard`, commit `fac09d8`), deployed to Vercel production (`https://hisaabguard.vercel.app`) with Supabase + Sarvam env vars | Browser host-verified `https://hisaabguard.vercel.app` HTTP 200, `Saaras + 105B live`, `supabase`, 14 seeded rows | Submit Leaderboard Update #1 on `sarvam.ai/year-end-hackathon` (28/100 target), then start Phase 2 (`Document AI` + `Sarvam Prism`) |
 | 2026-12-25 00:50 | Antigravity | Pre-filled & user submitted Leaderboard Update #1 (`Saaras` + `Sarvam 105B`, repo + live URL) | Phase 1 COMPLETE (28/100 pending 8 AM IST review) | Start Phase 2 (`phases/phase-2-day2-dec26.md`): `Document AI` + `Sarvam Prism` + Budget Envelopes + Social Post #1 |
+| 2026-12-25 09:40 | Antigravity | Built Phase 2 end-to-end: `src/lib/cache.ts` (SHA-256 + magic-byte sniffing), `src/lib/phase2-db.ts`, `src/lib/sarvam-phase2.ts` (`sarvam-prism` Decisions API + `sarvam-vision-v1` Doc AI async Parse + `105B` hidden-fee forensics), `/api/{budgets,goals,impulse-check,receipt-scan}`, `/impulse`, `/scan`, `AppNav`, `BudgetEnvelopes`, `docs/supabase-phase2.sql` | `npm run lint && npx tsc --noEmit && npm run build` PASS (0 errors/warnings; 10 routes built) | Run `docs/supabase-phase2.sql` in Supabase, live-test `/impulse` & `/scan`, push to GitHub (Vercel auto-deploys), submit Update #2 + Social Post #1 |
+| 2026-12-25 09:42 | Antigravity | Live-tested Supabase Phase 2 tables + `Sarvam Prism` calibration (₹2,499 flash-sale headphones: `pImpulse=0.9409`, `skip=87.8%`, `394ms`; ₹650 medicines: `pImpulse=0.0259`, `buy_now=97.0%`, `106ms`) + fake PNG magic-byte rejection | All live tests PASS against Supabase & Sarvam Prism | Push Phase 2 to GitHub (Vercel auto-deploys), live-test 1 real bill on `/scan`, submit Leaderboard Update #2 + Social Post #1 |

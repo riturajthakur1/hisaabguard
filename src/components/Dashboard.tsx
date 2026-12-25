@@ -1,19 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  Camera,
-  Database,
-  Mic,
-  ShieldAlert,
-  ShieldCheck,
-  Volume2,
-} from "lucide-react";
+import { Database, ShieldCheck } from "lucide-react";
+import AppNav from "./AppNav";
+import BudgetEnvelopes from "./BudgetEnvelopes";
 import Ledger from "./Ledger";
 import ManualAddForm from "./ManualAddForm";
 import SummaryCards from "./SummaryCards";
 import VoiceRecorder from "./VoiceRecorder";
 import type {
+  BudgetsResponse,
   DbMode,
   HealthResponse,
   LedgerSummary,
@@ -21,16 +17,11 @@ import type {
   TransactionsResponse,
 } from "@/lib/types";
 
-const COMING_NEXT = [
-  { label: "Scan Bill", hint: "Day 2 · Document AI", icon: Camera },
-  { label: "Impulse Check", hint: "Day 2 · Sarvam Prism", icon: ShieldAlert },
-  { label: "Weekly Audio", hint: "Day 3 · Bulbul TTS", icon: Volume2 },
-] as const;
-
 export default function Dashboard() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [summary, setSummary] = useState<LedgerSummary | null>(null);
+  const [budgets, setBudgets] = useState<BudgetsResponse | null>(null);
   const [dbMode, setDbMode] = useState<DbMode | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,12 +31,15 @@ export default function Dashboard() {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/transactions", { cache: "no-store" });
-      const data: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
+      const [txRes, budgetRes] = await Promise.all([
+        fetch("/api/transactions", { cache: "no-store" }),
+        fetch("/api/budgets", { cache: "no-store" }),
+      ]);
+      const data: unknown = await txRes.json().catch(() => null);
+      if (!txRes.ok) {
         const message =
           (data as { error?: string } | null)?.error ??
-          `Could not load ledger (HTTP ${response.status}).`;
+          `Could not load ledger (HTTP ${txRes.status}).`;
         setError(message);
         return;
       }
@@ -53,6 +47,10 @@ export default function Dashboard() {
       setTransactions(typed.transactions);
       setSummary(typed.summary);
       setDbMode(typed.dbMode);
+
+      if (budgetRes.ok) {
+        setBudgets((await budgetRes.json()) as BudgetsResponse);
+      }
     } catch {
       setError("Network error — couldn't reach the ledger API. Please try again.");
     } finally {
@@ -64,9 +62,10 @@ export default function Dashboard() {
     let cancelled = false;
 
     async function bootstrap() {
-      const [healthRes, ledgerRes] = await Promise.allSettled([
+      const [healthRes, ledgerRes, budgetRes] = await Promise.allSettled([
         fetch("/api/health", { cache: "no-store" }),
         fetch("/api/transactions", { cache: "no-store" }),
+        fetch("/api/budgets", { cache: "no-store" }),
       ]);
 
       if (cancelled) return;
@@ -96,6 +95,11 @@ export default function Dashboard() {
         }
       } else if (!cancelled) {
         setError("Network error — couldn't reach the ledger API. Please try again.");
+      }
+
+      if (budgetRes.status === "fulfilled" && budgetRes.value.ok) {
+        const bData = (await budgetRes.value.json()) as BudgetsResponse;
+        if (!cancelled) setBudgets(bData);
       }
 
       if (!cancelled) setLoading(false);
@@ -200,32 +204,18 @@ export default function Dashboard() {
       </header>
 
       {/* Action strip */}
-      <nav
-        aria-label="HisaabGuard flows"
-        className="flex items-center gap-2 overflow-x-auto pb-0.5"
-      >
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-signal px-3.5 py-2 text-xs font-semibold text-white shadow-sm">
-          <Mic className="size-3.5" aria-hidden="true" />
-          Speak
-        </span>
-        {COMING_NEXT.map(({ label, hint, icon: Icon }) => (
-          <span
-            key={label}
-            title={hint}
-            aria-disabled="true"
-            className="inline-flex shrink-0 cursor-not-allowed items-center gap-1.5 rounded-full border border-dashed border-line bg-surface/70 px-3 py-2 text-xs font-medium text-ink-soft/80"
-          >
-            <Icon className="size-3.5" aria-hidden="true" />
-            <span>{label}</span>
-            <span className="rounded bg-paper px-1 py-0.5 font-mono text-[9px] uppercase tracking-wide text-ink-soft">
-              Soon
-            </span>
-          </span>
-        ))}
-      </nav>
+      <AppNav active="speak" />
 
       {/* Summary cards */}
       <SummaryCards summary={summary} loading={loading && !summary} />
+
+      {/* Budget Envelopes (Thaler mental accounting) */}
+      <BudgetEnvelopes
+        envelopes={budgets?.envelopes ?? []}
+        totalBudgetInr={budgets?.totalBudgetInr ?? 0}
+        totalSpentInr={budgets?.totalSpentInr ?? 0}
+        loading={loading && !budgets}
+      />
 
       {/* Voice logging (Saaras -> Sarvam 105B) */}
       <VoiceRecorder

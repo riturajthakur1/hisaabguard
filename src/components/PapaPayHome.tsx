@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  Calculator,
+  Camera,
   Check,
   ChevronDown,
-  Copy,
   Equal,
   Headphones,
   Keyboard,
@@ -21,13 +22,16 @@ import {
   RotateCcw,
   ScanSearch,
   Send,
+  Share2,
   ShieldCheck,
   Smartphone,
+  Target,
   UtensilsCrossed,
   Volume2,
   X,
   Zap,
 } from "lucide-react";
+import IntakeSheet, { type IntakeLaunchPayload, type IntakeMode } from "./IntakeSheet";
 import IosMenuDrawer from "./IosMenuDrawer";
 import PakkaLoonLogo from "./PakkaLoonLogo";
 import PersonaAvatar from "./PersonaAvatar";
@@ -43,7 +47,7 @@ import {
   type ParentPersona,
   type PrismTurnScore,
 } from "@/lib/papapay-types";
-import type { Category } from "@/lib/types";
+import type { Category, SavingsGoal } from "@/lib/types";
 
 const PREFERRED_MIMES = [
   "audio/webm;codecs=opus",
@@ -86,6 +90,8 @@ export default function PapaPayHome() {
   });
 
   const [vaultSavedInr, setVaultSavedInr] = useState(0);
+  const [goal, setGoal] = useState<SavingsGoal | null>(null);
+  const [intakeMode, setIntakeMode] = useState<IntakeMode | null>(null);
 
   const [session, setSession] = useState<CourtroomSession | null>(null);
   const [latestPrism, setLatestPrism] = useState<PrismTurnScore | null>(null);
@@ -216,8 +222,10 @@ export default function PapaPayHome() {
       if (!res.ok) return;
       const data = (await res.json()) as {
         totalSavedInr: number;
+        goal?: SavingsGoal | null;
       };
       setVaultSavedInr(data.totalSavedInr);
+      if (data.goal !== undefined) setGoal(data.goal);
     } catch {
       // Ignore background refresh error.
     }
@@ -315,9 +323,14 @@ export default function PapaPayHome() {
           setError(msg);
           return;
         }
-        const typed = data as { session: CourtroomSession; prism: PrismTurnScore };
+        const typed = data as {
+          session: CourtroomSession;
+          prism: PrismTurnScore;
+          updatedGoal?: SavingsGoal | null;
+        };
         setSession(typed.session);
         setLatestPrism(typed.prism);
+        if (typed.updatedGoal) setGoal(typed.updatedGoal);
         if (typed.session.verdict !== "active") {
           stopMicHardware();
           await refreshVault();
@@ -457,11 +470,18 @@ export default function PapaPayHome() {
 
   const launchCourt = useCallback(
     async (payload?: {
+      personaOverride?: ParentPersona;
+      xrayId?: string;
       itemName?: string;
       amountInr?: number;
       category?: Category;
       trapContext?: string;
     }) => {
+      const targetPersona = payload?.personaOverride ?? persona;
+      if (payload?.personaOverride && payload.personaOverride !== persona) {
+        setPersona(payload.personaOverride);
+      }
+      setIntakeMode(null);
       setError(null);
       setCopiedRoast(false);
       setAutoplayBlocked(false);
@@ -469,7 +489,7 @@ export default function PapaPayHome() {
       micMutedRef.current = false;
       setBusy(true);
       busyRef.current = true;
-      setBusyLabel(`Calling ${PERSONA_META[persona].shortLabel}…`);
+      setBusyLabel(`Calling ${PERSONA_META[targetPersona].shortLabel}…`);
 
       // Immediately unlock mic & AudioContext inside the user's click gesture for zero-lag phone voice!
       void ensureMicStream();
@@ -482,14 +502,22 @@ export default function PapaPayHome() {
       }
 
       try {
+        const body: Record<string, unknown> = {
+          persona: targetPersona,
+          language,
+        };
+        if (payload?.xrayId) {
+          body.xrayId = payload.xrayId;
+        } else {
+          if (payload?.itemName) body.itemName = payload.itemName;
+          if (payload?.amountInr) body.amountInr = payload.amountInr;
+          if (payload?.category) body.category = payload.category;
+          if (payload?.trapContext) body.trapContext = payload.trapContext;
+        }
         const res = await fetch("/api/courtroom", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            persona,
-            language,
-            ...(payload ?? {}),
-          }),
+          body: JSON.stringify(body),
         });
         const data: unknown = await res.json().catch(() => null);
         if (!res.ok) {
@@ -497,9 +525,14 @@ export default function PapaPayHome() {
           stopMicHardware();
           return;
         }
-        const typed = data as { session: CourtroomSession; prism: PrismTurnScore };
+        const typed = data as {
+          session: CourtroomSession;
+          prism: PrismTurnScore;
+          updatedGoal?: SavingsGoal | null;
+        };
         setSession(typed.session);
         setLatestPrism(typed.prism);
+        if (typed.updatedGoal) setGoal(typed.updatedGoal);
       } catch {
         setError("Network error — couldn't connect to PakkaLoon.");
         stopMicHardware();
@@ -521,9 +554,11 @@ export default function PapaPayHome() {
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as {
           totalSavedInr: number;
+          goal?: SavingsGoal | null;
         };
         if (!cancelled) {
           setVaultSavedInr(data.totalSavedInr);
+          if (data.goal !== undefined) setGoal(data.goal);
         }
       } catch {
         // Ignore.
@@ -709,9 +744,14 @@ export default function PapaPayHome() {
         setError((data as { error?: string } | null)?.error ?? "Turn failed.");
         return;
       }
-      const typed = data as { session: CourtroomSession; prism: PrismTurnScore };
+      const typed = data as {
+        session: CourtroomSession;
+        prism: PrismTurnScore;
+        updatedGoal?: SavingsGoal | null;
+      };
       setSession(typed.session);
       setLatestPrism(typed.prism);
+      if (typed.updatedGoal) setGoal(typed.updatedGoal);
       setExcuseText("");
       if (typed.session.verdict !== "active") {
         stopMicHardware();
@@ -741,16 +781,32 @@ export default function PapaPayHome() {
     setExcuseText("");
   }
 
-  async function copyRoast() {
+  async function shareOrCopyRoast() {
     if (!session) return;
     const label = PERSONA_META[session.persona].label;
     const text =
       session.verdict === "rejected"
         ? `🚫 ${label} REJECTED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nSaved ${formatInr(session.amountSavedInr)} with PakkaLoon: https://hisaabguard.vercel.app`
         : `✅ ${label} APPROVED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nTry PakkaLoon: https://hisaabguard.vercel.app`;
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: "PakkaLoon Verdict",
+          text,
+          url: "https://hisaabguard.vercel.app",
+        });
+        return;
+      } catch {
+        // User dismissed or share unavailable — fall back to clipboard copy.
+      }
+    }
     await navigator.clipboard.writeText(text).catch(() => undefined);
     setCopiedRoast(true);
     setTimeout(() => setCopiedRoast(false), 2500);
+  }
+
+  function handleIntakeStart(payload: IntakeLaunchPayload) {
+    void launchCourt(payload);
   }
 
   function handlePreset(s: DemoScenario) {
@@ -936,38 +992,44 @@ export default function PapaPayHome() {
             )}
           </div>
 
-          {/* Distinct PapaPay Tools & Quick Cases (NOT chatbot prompts) */}
+          {/* Single-Screen Inline Intake Deck — Zero Page Hopping! */}
           <div className="pp-fade-up pp-delay-4 mt-6 space-y-3">
             <div className="grid grid-cols-3 gap-2">
-              <Link
-                href="/xray"
-                className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface p-3 text-center ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.98]"
+              <button
+                type="button"
+                disabled={busy || handoffLoading}
+                onClick={() => setIntakeMode("scan")}
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface p-3 text-center ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.97] disabled:opacity-50"
               >
                 <span className="flex size-8 items-center justify-center rounded-xl bg-white text-ink shadow-sm">
-                  <ScanSearch className="size-4" aria-hidden="true" />
+                  <Camera className="size-4" aria-hidden="true" />
                 </span>
-                <span className="text-[11px] font-bold text-ink">Trap X-Ray</span>
-              </Link>
+                <span className="text-[11px] font-bold text-ink">Scan Bill</span>
+              </button>
 
-              <Link
-                href="/share"
-                className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface p-3 text-center ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.98]"
+              <button
+                type="button"
+                disabled={busy || handoffLoading}
+                onClick={() => setIntakeMode("link")}
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface p-3 text-center ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.97] disabled:opacity-50"
               >
                 <span className="flex size-8 items-center justify-center rounded-xl bg-white text-sarvam-ochre shadow-sm">
                   <Link2 className="size-4" aria-hidden="true" />
                 </span>
                 <span className="text-[11px] font-bold text-ink">Paste Link</span>
-              </Link>
+              </button>
 
-              <Link
-                href="/vault"
-                className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface p-3 text-center ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.98]"
+              <button
+                type="button"
+                disabled={busy || handoffLoading}
+                onClick={() => setIntakeMode("emi")}
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface p-3 text-center ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.97] disabled:opacity-50"
               >
-                <span className="flex size-8 items-center justify-center rounded-xl bg-white text-leaf shadow-sm">
-                  <Lock className="size-4" aria-hidden="true" />
+                <span className="flex size-8 items-center justify-center rounded-xl bg-white text-sarvam-magenta shadow-sm">
+                  <Calculator className="size-4" aria-hidden="true" />
                 </span>
-                <span className="text-[11px] font-bold text-ink">Vault</span>
-              </Link>
+                <span className="text-[11px] font-bold text-ink">EMI Trap</span>
+              </button>
             </div>
 
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -1204,6 +1266,33 @@ export default function PapaPayHome() {
                   ? `${activePersonaMeta.shortLabel} cleared this purchase.`
                   : "Locked inside Papa's Vault instead of leaving your bank."}
               </p>
+
+              {/* Live Savings Goal Reward Progress */}
+              {session.verdict === "rejected" && goal && goal.targetInr > 0 && (
+                <div className="mt-3.5 rounded-2xl bg-surface px-3.5 py-2.5 text-left">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1 font-semibold text-ink">
+                      <Target className="size-3.5 text-leaf" aria-hidden="true" />
+                      {goal.name}
+                    </span>
+                    <span className="font-mono font-semibold text-leaf">
+                      {Math.min(100, Math.round((goal.savedInr / goal.targetInr) * 100))}%
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white">
+                    <div
+                      className="pp-bar-spring h-full rounded-full bg-leaf"
+                      style={{
+                        width: `${Math.min(100, Math.round((goal.savedInr / goal.targetInr) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="mt-1 font-mono text-[10px] text-ink-soft">
+                    {formatInr(goal.savedInr)} of {formatInr(goal.targetInr)} saved
+                  </p>
+                </div>
+              )}
+
               <div className="mt-4 flex gap-2">
                 <button
                   type="button"
@@ -1215,7 +1304,7 @@ export default function PapaPayHome() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => void copyRoast()}
+                  onClick={() => void shareOrCopyRoast()}
                   className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-surface px-4 py-3 text-sm font-semibold text-ink transition active:scale-[0.98]"
                 >
                   {copiedRoast ? (
@@ -1225,8 +1314,8 @@ export default function PapaPayHome() {
                     </>
                   ) : (
                     <>
-                      <Copy className="size-4" aria-hidden="true" />
-                      Copy Roast
+                      <Share2 className="size-4" aria-hidden="true" />
+                      Share Roast
                     </>
                   )}
                 </button>
@@ -1348,6 +1437,14 @@ export default function PapaPayHome() {
 
       {/* Left Menu Drawer */}
       <IosMenuDrawer open={menuOpen} active="courtroom" onClose={() => setMenuOpen(false)} />
+
+      {/* Unified Single-Screen Bottom Sheet (Scan Bill · Paste Link · EMI Trap) */}
+      <IntakeSheet
+        mode={intakeMode}
+        onChangeMode={(m) => setIntakeMode(m)}
+        onClose={() => setIntakeMode(null)}
+        onStartCall={handleIntakeStart}
+      />
 
       {/* Compact Language Picker Bottom Sheet */}
       {langSheetOpen && (

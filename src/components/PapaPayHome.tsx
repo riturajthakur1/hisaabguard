@@ -8,9 +8,11 @@ import {
   Check,
   Copy,
   Gavel,
+  Keyboard,
   LoaderCircle,
   Lock,
   Mic,
+  PhoneOff,
   RotateCcw,
   ScanSearch,
   Send,
@@ -46,18 +48,6 @@ export default function PapaPayHome() {
 
   const [persona, setPersona] = useState<ParentPersona>("strict_dad");
   const [language, setLanguage] = useState<PapaPayLanguage>("hi-IN");
-  const [itemName, setItemName] = useState(() => searchParams.get("item") ?? "");
-  const [amount, setAmount] = useState(() => searchParams.get("amount") ?? "");
-  const [category, setCategory] = useState<Category>(() => {
-    const qCat = searchParams.get("category");
-    return qCat && (CATEGORIES as readonly string[]).includes(qCat)
-      ? (qCat as Category)
-      : "Shopping";
-  });
-  const [trapContext, setTrapContext] = useState(() => searchParams.get("trap") ?? "");
-  const [excuseChips, setExcuseChips] = useState<string[]>(
-    DEMO_SCENARIOS[0].sampleExcuses,
-  );
 
   const [vaultSavedInr, setVaultSavedInr] = useState(0);
   const [rejectedCount, setRejectedCount] = useState(0);
@@ -65,6 +55,8 @@ export default function PapaPayHome() {
 
   const [session, setSession] = useState<CourtroomSession | null>(null);
   const [latestPrism, setLatestPrism] = useState<PrismTurnScore | null>(null);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [showTyping, setShowTyping] = useState(false);
   const [excuseText, setExcuseText] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("");
@@ -76,6 +68,8 @@ export default function PapaPayHome() {
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const autoStopRef = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const autoLaunchedXrayRef = useRef(false);
 
   const refreshVault = useCallback(async () => {
     try {
@@ -93,6 +87,46 @@ export default function PapaPayHome() {
       // Ignore background refresh error.
     }
   }, []);
+
+  const launchCourt = useCallback(
+    async (payload?: {
+      itemName?: string;
+      amountInr?: number;
+      category?: Category;
+      trapContext?: string;
+    }) => {
+      setError(null);
+      setCopiedRoast(false);
+      setShowTyping(false);
+      setBusy(true);
+      setBusyLabel(`${PERSONA_META[persona].shortLabel} is picking up…`);
+      try {
+        const res = await fetch("/api/courtroom", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            persona,
+            language,
+            ...(payload ?? {}),
+          }),
+        });
+        const data: unknown = await res.json().catch(() => null);
+        if (!res.ok) {
+          setError((data as { error?: string } | null)?.error ?? "Could not start court.");
+          return;
+        }
+        const typed = data as { session: CourtroomSession; prism: PrismTurnScore };
+        setSession(typed.session);
+        setLatestPrism(typed.prism);
+      } catch {
+        setError("Network error — couldn't connect to Papa's Courtroom.");
+      } finally {
+        setBusy(false);
+        setBusyLabel("");
+      }
+    },
+    [persona, language],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +154,55 @@ export default function PapaPayHome() {
     };
   }, []);
 
+  // Auto-launch straight into the courtroom if arriving from Trap X-Ray ("Take to Papa's Courtroom ->")
+  useEffect(() => {
+    if (autoLaunchedXrayRef.current) return;
+    const qItem = searchParams.get("item");
+    const qAmount = Number(searchParams.get("amount") ?? "0");
+    if (!qItem || !Number.isFinite(qAmount) || qAmount <= 0) return;
+
+    autoLaunchedXrayRef.current = true;
+    const qCat = searchParams.get("category");
+    const qTrap = searchParams.get("trap") ?? undefined;
+    const validCat =
+      qCat && (CATEGORIES as readonly string[]).includes(qCat)
+        ? (qCat as Category)
+        : "Shopping";
+
+    let cancelled = false;
+    async function openFromXray() {
+      try {
+        const res = await fetch("/api/courtroom", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            persona: "strict_dad",
+            language: "hi-IN",
+            itemName: qItem,
+            amountInr: qAmount,
+            category: validCat,
+            trapContext: qTrap,
+          }),
+        });
+        if (!res.ok || cancelled) return;
+        const typed = (await res.json()) as {
+          session: CourtroomSession;
+          prism: PrismTurnScore;
+        };
+        if (!cancelled) {
+          setSession(typed.session);
+          setLatestPrism(typed.prism);
+        }
+      } catch {
+        // User can click Start Court manually.
+      }
+    }
+    void openFromXray();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
+
   useEffect(() => {
     return () => {
       if (autoStopRef.current !== null) window.clearTimeout(autoStopRef.current);
@@ -127,76 +210,16 @@ export default function PapaPayHome() {
     };
   }, []);
 
-  function applyPreset(s: DemoScenario) {
-    setItemName(s.itemName);
-    setAmount(String(s.amountInr));
-    setCategory(s.category);
-    setTrapContext(s.trapContext);
-    setExcuseChips(s.sampleExcuses);
-    setError(null);
-  }
-
-  async function startCourtroom(override?: DemoScenario) {
-    const targetItem = (override?.itemName ?? itemName).trim();
-    const targetAmount = override?.amountInr ?? Number(amount);
-    const targetCategory = override?.category ?? category;
-    const targetTrap = (override?.trapContext ?? trapContext).trim();
-
-    if (!targetItem) {
-      setError("Pick a scenario or enter what you want to buy.");
-      return;
-    }
-    if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
-      setError("Enter a valid ₹ price.");
-      return;
-    }
-    if (override) {
-      applyPreset(override);
-    }
-
-    setError(null);
-    setBusy(true);
-    setBusyLabel(`${PERSONA_META[persona].shortLabel} is reviewing your cart…`);
-    try {
-      const res = await fetch("/api/courtroom", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          itemName: targetItem,
-          amountInr: targetAmount,
-          category: targetCategory,
-          persona,
-          language,
-          trapContext: targetTrap || undefined,
-        }),
-      });
-      const data: unknown = await res.json().catch(() => null);
-      if (!res.ok) {
-        setError((data as { error?: string } | null)?.error ?? "Could not start courtroom.");
-        return;
-      }
-      const typed = data as { session: CourtroomSession; prism: PrismTurnScore };
-      setSession(typed.session);
-      setLatestPrism(typed.prism);
-      setCopiedRoast(false);
-    } catch {
-      setError("Network error — couldn't reach Papa's Courtroom.");
-    } finally {
-      setBusy(false);
-      setBusyLabel("");
-    }
-  }
-
   async function submitTextExcuse(textOverride?: string) {
     if (!session || session.verdict !== "active") return;
     const txt = (textOverride ?? excuseText).trim();
     if (txt.length < 2) {
-      setError("Speak or type your defense first!");
+      setError("Say or type your answer first.");
       return;
     }
     setError(null);
     setBusy(true);
-    setBusyLabel("Sarvam Prism scoring your excuse + Bulbul speaking…");
+    setBusyLabel("Prism scoring… Papa preparing reply…");
     try {
       const res = await fetch("/api/courtroom/turn", {
         method: "POST",
@@ -216,7 +239,7 @@ export default function PapaPayHome() {
         await refreshVault();
       }
     } catch {
-      setError("Network error — try again.");
+      setError("Network error — please try again.");
     } finally {
       setBusy(false);
       setBusyLabel("");
@@ -225,9 +248,15 @@ export default function PapaPayHome() {
 
   async function startVoiceDefense() {
     if (!session || session.verdict !== "active") return;
+    // Pause Papa's playback if user interrupts to talk.
+    if (audioRef.current) {
+      audioRef.current.pause();
+      setIsSpeaking(false);
+    }
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError("Mic not supported here — type your excuse below.");
+      setShowTyping(true);
+      setError("Mic not supported here — type your answer below.");
       return;
     }
 
@@ -235,7 +264,8 @@ export default function PapaPayHome() {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      setError("Mic permission blocked — allow mic access or type your excuse below.");
+      setShowTyping(true);
+      setError("Mic blocked — allow microphone access or type your answer below.");
       return;
     }
 
@@ -275,7 +305,7 @@ export default function PapaPayHome() {
         const res = await fetch("/api/courtroom/turn", { method: "POST", body: form });
         const data: unknown = await res.json().catch(() => null);
         if (!res.ok) {
-          setError((data as { error?: string } | null)?.error ?? "Voice defense failed.");
+          setError((data as { error?: string } | null)?.error ?? "Voice turn failed.");
           return;
         }
         const typed = data as { session: CourtroomSession; prism: PrismTurnScore };
@@ -285,7 +315,7 @@ export default function PapaPayHome() {
           await refreshVault();
         }
       } catch {
-        setError("Network error while sending voice excuse.");
+        setError("Network error while sending voice.");
       } finally {
         setBusy(false);
         setBusyLabel("");
@@ -305,534 +335,537 @@ export default function PapaPayHome() {
     }
   }
 
+  function endCourt() {
+    if (audioRef.current) audioRef.current.pause();
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    }
+    setIsSpeaking(false);
+    setRecording(false);
+    setSession(null);
+    setLatestPrism(null);
+    setError(null);
+    setShowTyping(false);
+  }
+
+  function replayLatestAudio() {
+    const el = audioRef.current;
+    if (!el) return;
+    el.currentTime = 0;
+    void el.play().catch(() => undefined);
+  }
+
   async function copyRoast() {
     if (!session) return;
     const label = PERSONA_META[session.persona].label;
     const text =
       session.verdict === "rejected"
-        ? `🚫 ${label} REJECTED my ${formatInr(session.amountInr)} "${session.itemName}" purchase!\n\n"${session.roastQuote}"\n\n💰 Saved ${formatInr(session.amountInr)} with PapaPay (powered by 5 Sarvam AI APIs): https://hisaabguard.vercel.app`
-        : `✅ ${label} APPROVED my ${formatInr(session.amountInr)} "${session.itemName}" purchase!\n\n"${session.roastQuote}"\n\nTry convincing your strict Indian dad: https://hisaabguard.vercel.app`;
+        ? `🚫 ${label} REJECTED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nSaved ${formatInr(session.amountSavedInr)} with PapaPay: https://hisaabguard.vercel.app`
+        : `✅ ${label} APPROVED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nTry PapaPay: https://hisaabguard.vercel.app`;
     await navigator.clipboard.writeText(text).catch(() => undefined);
     setCopiedRoast(true);
     setTimeout(() => setCopiedRoast(false), 2500);
   }
 
+  function handlePreset(s: DemoScenario) {
+    void launchCourt({
+      itemName: s.itemName,
+      amountInr: s.amountInr,
+      category: s.category,
+      trapContext: s.trapContext,
+    });
+  }
+
+  const lastParentTurn = session
+    ? [...session.turns].reverse().find((t) => t.role === "parent") ?? null
+    : null;
   const userTurns = session?.turns.filter((t) => t.role === "user").length ?? 0;
-  const approvalPct = session?.approvalPct ?? 0;
+  const approvalPct = session?.approvalPct ?? 25;
   const meterColor =
-    approvalPct >= 68 ? "bg-leaf" : approvalPct >= 38 ? "bg-amber-500" : "bg-signal";
+    approvalPct >= 68 ? "bg-leaf" : approvalPct >= 38 ? "bg-amber-400" : "bg-signal";
+  const hasDetectedItem = session && session.amountInr > 0 && session.itemName !== "Pending confession";
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
-      {/* Header */}
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-ink text-paper shadow-sm">
-              <Gavel className="size-4" aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-                PapaPay
-              </h1>
-              <p className="text-xs text-ink-soft">
-                Convince your strict Indian dad <strong>by voice</strong> before
-                you pay.
-              </p>
-            </div>
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pb-16 pt-5 sm:px-6 sm:pt-7">
+      {/* Compact Header */}
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-ink text-paper shadow-sm">
+            <Gavel className="size-4" aria-hidden="true" />
+          </span>
+          <div>
+            <h1 className="text-lg font-semibold leading-tight tracking-tight text-ink sm:text-xl">
+              PapaPay
+            </h1>
+            <p className="text-[11px] text-ink-soft">
+              Convince Papa by voice before you pay.
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/vault"
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-xs font-semibold text-emerald-900"
-          >
-            <Lock className="size-3" aria-hidden="true" />
-            Vault: {formatInr(vaultSavedInr)}
-          </Link>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-soft">
-            <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-            5 Sarvam APIs live
-          </span>
-        </div>
+        <Link
+          href="/vault"
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100"
+        >
+          <Lock className="size-3" aria-hidden="true" />
+          {formatInr(vaultSavedInr)} saved
+        </Link>
       </header>
 
       <AppNav active="courtroom" />
 
-      {/* STAGE 1: Pitch Setup */}
+      {/* ================================================================= */}
+      {/*  PRE-CALL STAGE — ZERO FORMS, ONE BIG "START COURT" BUTTON        */}
+      {/* ================================================================= */}
       {!session ? (
-        <>
-          {/* Hero Value Prop Strip */}
-          <section className="relative overflow-hidden rounded-2xl bg-ink p-5 text-paper shadow-sm">
+        <section className="space-y-4">
+          <div className="relative overflow-hidden rounded-3xl bg-ink px-5 py-7 text-center text-paper shadow-xl sm:px-8 sm:py-9">
             <div
               aria-hidden="true"
-              className="hg-ledger-lines pointer-events-none absolute inset-0"
+              className="hg-ledger-lines pointer-events-none absolute inset-0 opacity-60"
             />
-            <div className="relative">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-paper/65">
-                Track 03 · Save More Money · 81% Commitment Savings Lift
-              </p>
-              <h2 className="mt-1.5 text-lg font-semibold leading-snug sm:text-xl">
-                Charts don&apos;t stop impulse buys.{" "}
-                <span className="text-amber-300">
-                  Explaining it to Papa does.
-                </span>
-              </h2>
-              <p className="mt-1.5 max-w-lg text-xs text-paper/75 sm:text-sm">
-                Pick a purchase or scan a checkout trap in{" "}
-                <Link
-                  href="/xray"
-                  className="font-semibold text-white underline underline-offset-2"
-                >
-                  Trap X-Ray
-                </Link>
-                , then survive <strong>3 live voice turns</strong> with{" "}
-                <span className="font-medium text-white">
-                  Saaras + Sarvam Prism + Bulbul v4 Flash
-                </span>{" "}
-                to unlock a Spend Pass.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-3 font-mono text-[11px] text-paper/70">
-                <span>🚫 {rejectedCount} roasts banked</span>
-                <span>✅ {approvedCount} passes approved</span>
-              </div>
-            </div>
-          </section>
+            <div className="relative flex flex-col items-center">
+              {/* Compact Persona + Language Row */}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <div className="inline-flex rounded-full border border-paper/15 bg-paper/5 p-1">
+                  {PARENT_PERSONAS.map((p) => {
+                    const meta = PERSONA_META[p];
+                    const active = persona === p;
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setPersona(p)}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                          active
+                            ? "bg-paper text-ink shadow-sm"
+                            : "text-paper/70 hover:text-paper"
+                        }`}
+                      >
+                        {meta.emoji} {meta.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
 
-          {/* Persona + Language Selector */}
-          <section className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-ink">
-                1. Choose who guards your wallet
-              </h2>
-              <select
-                aria-label="Courtroom language"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as PapaPayLanguage)}
-                className="rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-semibold text-ink outline-none focus:border-signal"
-              >
-                {PAPAPAY_LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {PARENT_PERSONAS.map((p) => {
-                const meta = PERSONA_META[p];
-                const selected = persona === p;
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setPersona(p)}
-                    className={`rounded-xl border p-3 text-left transition ${
-                      selected
-                        ? "border-signal bg-signal/5 ring-2 ring-signal/20"
-                        : "border-line bg-paper/50 hover:border-ink/25"
-                    }`}
-                  >
-                    <p className="text-sm font-semibold text-ink">
-                      {meta.emoji} {meta.label}
-                    </p>
-                    <p className="mt-1 text-[11px] leading-snug text-ink-soft">
-                      {meta.tagline}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 1-Click Indian Demo Scenarios */}
-          <section className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-ink">
-                2. Instant Indian checkout cases (1-tap test)
-              </h2>
-              <Link
-                href="/xray"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-signal-ink hover:underline"
-              >
-                <ScanSearch className="size-3.5" aria-hidden="true" />
-                Or X-ray a screenshot
-              </Link>
-            </div>
-
-            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {DEMO_SCENARIOS.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void startCourtroom(s)}
-                  className="group rounded-xl border border-line bg-paper/60 p-3 text-left transition hover:border-signal/60 hover:bg-surface disabled:opacity-60"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full border border-line bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-ink-soft group-hover:border-signal/30 group-hover:text-signal-ink">
-                      {s.badge}
-                    </span>
-                    <span className="font-mono text-xs font-semibold text-ink">
-                      {formatInr(s.amountInr)}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-sm font-semibold text-ink">
-                    {s.title}
-                  </p>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] text-ink-soft">
-                    {s.trapContext}
-                  </p>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* Custom Purchase Form */}
-          <section className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
-            <h2 className="text-sm font-semibold text-ink">
-              Or pitch your own purchase
-            </h2>
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="text-xs font-medium text-ink-soft sm:col-span-2">
-                What do you want to buy?
-                <input
-                  type="text"
-                  value={itemName}
-                  onChange={(e) => setItemName(e.target.value)}
-                  placeholder="PS5 game / sneakers / Zomato order"
-                  className="mt-1.5 w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-signal"
-                />
-              </label>
-              <label className="text-xs font-medium text-ink-soft">
-                Amount (₹)
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="2499"
-                  className="mt-1.5 w-full rounded-lg border border-line bg-paper px-3 py-2 font-mono text-sm text-ink outline-none focus:border-signal"
-                />
-              </label>
-              <label className="text-xs font-medium text-ink-soft">
-                Category
                 <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as Category)}
-                  className="mt-1.5 w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-signal"
+                  aria-label="Language"
+                  value={language}
+                  disabled={busy}
+                  onChange={(e) => setLanguage(e.target.value as PapaPayLanguage)}
+                  className="rounded-full border border-paper/20 bg-paper/10 px-3 py-1.5 text-xs font-medium text-paper outline-none focus:border-signal"
                 >
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  {PAPAPAY_LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code} className="bg-ink text-paper">
+                      {l.label}
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className="text-xs font-medium text-ink-soft sm:col-span-2">
-                Hidden fees / sale context <span className="font-normal">(optional)</span>
-                <input
-                  type="text"
-                  value={trapContext}
-                  onChange={(e) => setTrapContext(e.target.value)}
-                  placeholder="50% off countdown, ₹73 surge fee, 6-mo No-Cost EMI"
-                  className="mt-1.5 w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-signal"
-                />
-              </label>
-            </div>
-
-            {error && (
-              <p
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
-              >
-                <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                {error}
-              </p>
-            )}
-
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void startCourtroom()}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-signal px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-signal-ink disabled:opacity-60 sm:w-auto"
-            >
-              {busy ? (
-                <>
-                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                  {busyLabel || "Opening courtroom…"}
-                </>
-              ) : (
-                <>
-                  <Gavel className="size-4" aria-hidden="true" />
-                  Enter {PERSONA_META[persona].shortLabel}&apos;s Courtroom
-                </>
-              )}
-            </button>
-          </section>
-        </>
-      ) : (
-        /* STAGE 2: LIVE 3-TURN VOICE COURTROOM */
-        <section className="space-y-4">
-          {/* Approval Meter Header */}
-          <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-wide text-ink-soft">
-                  {PERSONA_META[session.persona].emoji}{" "}
-                  {PERSONA_META[session.persona].label} · Turn{" "}
-                  {Math.min(3, userTurns)}/3
-                </p>
-                <h2 className="mt-0.5 text-base font-semibold text-ink sm:text-lg">
-                  {session.itemName}{" "}
-                  <span className="font-mono text-ink-soft">
-                    ({formatInr(session.amountInr)})
-                  </span>
-                </h2>
               </div>
+
+              {/* Avatar */}
+              <div className="relative mt-7 flex size-24 items-center justify-center sm:size-28">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full border border-signal/35 bg-signal/10"
+                />
+                <span
+                  className="relative flex size-20 items-center justify-center rounded-full border-2 border-paper/20 bg-paper/10 text-4xl shadow-inner sm:size-24 sm:text-5xl"
+                  aria-hidden="true"
+                >
+                  {PERSONA_META[persona].emoji}
+                </span>
+              </div>
+
+              <h2 className="mt-5 text-2xl font-bold tracking-tight sm:text-3xl">
+                Ready to face {PERSONA_META[persona].shortLabel}?
+              </h2>
+              <p className="mt-1.5 max-w-sm text-xs text-paper/70 sm:text-sm">
+                Tap <strong>Start Court</strong>. {PERSONA_META[persona].shortLabel}{" "}
+                picks up angry — tell him what you want to buy and defend yourself
+                in 3 voice turns.
+              </p>
+
+              {/* ONE Giant Primary CTA */}
               <button
                 type="button"
-                onClick={() => {
-                  setSession(null);
-                  setLatestPrism(null);
-                  setError(null);
-                }}
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-medium text-ink hover:border-ink/25"
+                disabled={busy}
+                onClick={() => void launchCourt()}
+                className="mt-7 inline-flex items-center justify-center gap-2.5 rounded-full bg-signal px-8 py-4 text-base font-bold text-white shadow-lg shadow-signal/35 transition hover:scale-[1.02] hover:bg-signal-ink active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-signal/40 disabled:opacity-65"
               >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                New case
+                {busy ? (
+                  <>
+                    <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+                    {busyLabel || "Starting Court…"}
+                  </>
+                ) : (
+                  <>
+                    <Mic className="size-5" aria-hidden="true" />
+                    Start Court
+                  </>
+                )}
               </button>
-            </div>
-
-            <div className="mt-3 flex items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-2">
-                <span className="font-mono text-3xl font-semibold tabular-nums text-ink">
-                  {approvalPct}%
-                </span>
-                <span className="text-xs text-ink-soft">Approval Meter</span>
-                {latestPrism && latestPrism.approvalDelta !== 0 && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                      latestPrism.approvalDelta > 0
-                        ? "bg-emerald-50 text-emerald-800"
-                        : "bg-red-50 text-red-800"
-                    }`}
-                  >
-                    {latestPrism.approvalDelta > 0 ? "+" : ""}
-                    {latestPrism.approvalDelta}%
-                  </span>
-                )}
-              </div>
-              {latestPrism && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-line bg-paper px-2 py-0.5 font-mono text-[10px] font-medium text-ink-soft">
-                  <Zap className="size-3 text-amber-600" aria-hidden="true" />
-                  Prism {latestPrism.latencyMs}ms · Impulse{" "}
-                  {Math.round(latestPrism.pImpulse * 100)}%
-                </span>
-              )}
-            </div>
-
-            <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-paper">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${meterColor}`}
-                style={{ width: `${approvalPct}%` }}
-              />
-            </div>
-
-            {session.trapContext && (
-              <p className="mt-2.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-[11px] text-amber-950">
-                <strong>Case file:</strong> {session.trapContext}
-              </p>
-            )}
-          </div>
-
-          {/* Conversation Feed */}
-          <div className="space-y-3">
-            {session.turns.map((turn, idx) =>
-              turn.role === "parent" ? (
-                <div
-                  key={`p-${idx}`}
-                  className="rounded-2xl border border-line bg-surface p-4 shadow-sm"
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-ink">
-                      {PERSONA_META[session.persona].emoji}{" "}
-                      {PERSONA_META[session.persona].label}
-                    </span>
-                    {turn.speaker && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ink-soft">
-                        <Volume2 className="size-3" aria-hidden="true" />
-                        {turn.speaker}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed text-ink">
-                    {turn.text}
-                  </p>
-                  {turn.audioBase64 && (
-                    <audio
-                      key={`${session.id}-${idx}`}
-                      controls
-                      autoPlay={idx === session.turns.length - 1}
-                      className="mt-3 w-full"
-                      src={`data:audio/mpeg;base64,${turn.audioBase64}`}
-                    />
-                  )}
-                </div>
-              ) : (
-                <div
-                  key={`u-${idx}`}
-                  className="ml-8 rounded-2xl bg-ink px-4 py-3 text-sm text-paper shadow-sm"
-                >
-                  <p className="text-[10px] font-mono uppercase tracking-wide text-paper/60">
-                    Your defense · {turn.source === "voice" ? "Saaras voice" : "text"}
-                  </p>
-                  <p className="mt-1">{turn.text}</p>
-                </div>
-              ),
-            )}
-          </div>
-
-          {/* Verdict Banner */}
-          {session.verdict !== "active" && (
-            <div
-              className={`rounded-2xl border p-5 shadow-sm ${
-                session.verdict === "approved"
-                  ? "border-emerald-300 bg-emerald-50"
-                  : "border-red-300 bg-red-50"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {session.verdict === "approved" ? (
-                  <ShieldCheck className="size-6 text-leaf" aria-hidden="true" />
-                ) : (
-                  <Lock className="size-6 text-signal" aria-hidden="true" />
-                )}
-                <h3 className="text-lg font-bold text-ink">
-                  {session.verdict === "approved"
-                    ? `${PERSONA_META[session.persona].shortLabel.toUpperCase()} APPROVED — SPEND PASS`
-                    : `${PERSONA_META[session.persona].shortLabel.toUpperCase()} REJECTED — ${formatInr(session.amountSavedInr)} BANKED IN VAULT!`}
-                </h3>
-              </div>
-              <p className="mt-1.5 text-xs text-ink-soft">
-                {session.verdict === "approved"
-                  ? "Solid justification. Fairly priced and genuinely needed."
-                  : "Locked in your 24-hour Cooling-Off Vault and added to your active Savings Goal."}
-              </p>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => void copyRoast()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-paper hover:bg-ink/90"
-                >
-                  {copiedRoast ? (
-                    <>
-                      <Check className="size-3.5" aria-hidden="true" />
-                      Copied roast card!
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="size-3.5" aria-hidden="true" />
-                      Copy Shareable Roast Card
-                    </>
-                  )}
-                </button>
-                <Link
-                  href="/vault"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-ink/25"
-                >
-                  <Lock className="size-3.5" aria-hidden="true" />
-                  Open Papa&apos;s Vault
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {/* Active Turn Defense Controls */}
-          {session.verdict === "active" && (
-            <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
-              <div className="flex flex-wrap items-center gap-3">
-                {recording ? (
-                  <button
-                    type="button"
-                    onClick={stopVoiceDefense}
-                    className="inline-flex items-center gap-2 rounded-full bg-signal px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-signal/30"
-                  >
-                    <Square className="size-4 fill-current" aria-hidden="true" />
-                    Stop &amp; defend
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void startVoiceDefense()}
-                    className="inline-flex items-center gap-2 rounded-full bg-signal px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-signal-ink disabled:opacity-60"
-                  >
-                    <Mic className="size-4" aria-hidden="true" />
-                    Defend by Voice (Saaras)
-                  </button>
-                )}
-                {busy && (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-ink-soft">
-                    <LoaderCircle className="size-3.5 animate-spin text-signal" aria-hidden="true" />
-                    {busyLabel}
-                  </span>
-                )}
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {excuseChips.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    disabled={busy || recording}
-                    onClick={() => void submitTextExcuse(chip)}
-                    className="rounded-full border border-line bg-paper px-2.5 py-1 text-[11px] text-ink transition hover:border-signal/50 disabled:opacity-50"
-                  >
-                    “{chip}”
-                  </button>
-                ))}
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submitTextExcuse();
-                }}
-                className="mt-3 flex gap-2"
-              >
-                <input
-                  type="text"
-                  disabled={busy || recording}
-                  value={excuseText}
-                  onChange={(e) => setExcuseText(e.target.value)}
-                  placeholder="Or type your excuse in Hinglish / English…"
-                  className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-signal"
-                />
-                <button
-                  type="submit"
-                  disabled={busy || recording}
-                  aria-label="Send excuse"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-paper disabled:opacity-60"
-                >
-                  <Send className="size-3.5" aria-hidden="true" />
-                  Argue
-                </button>
-              </form>
 
               {error && (
                 <p
                   role="alert"
-                  className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-red-400/40 bg-red-500/20 px-3.5 py-1.5 text-xs text-red-100"
                 >
-                  <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                  <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
                   {error}
                 </p>
               )}
+
+              <p className="mt-5 font-mono text-[11px] text-paper/55">
+                {rejectedCount} blocked · {approvedCount} approved · 5 Sarvam AI APIs live
+              </p>
             </div>
+          </div>
+
+          {/* Quiet 1-row quick demo chips (no form clutter!) */}
+          <div className="flex flex-wrap items-center justify-center gap-2 px-1">
+            <span className="text-[11px] font-medium text-ink-soft">
+              Or jump into a case:
+            </span>
+            {DEMO_SCENARIOS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                disabled={busy}
+                onClick={() => handlePreset(s)}
+                className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink transition hover:border-signal/60 hover:text-signal-ink disabled:opacity-50"
+              >
+                {s.badge} · {formatInr(s.amountInr)}
+              </button>
+            ))}
+            <Link
+              href="/xray"
+              className="inline-flex items-center gap-1 rounded-full border border-dashed border-ink/25 px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-signal hover:text-signal-ink"
+            >
+              <ScanSearch className="size-3" aria-hidden="true" />
+              X-Ray a Screenshot
+            </Link>
+          </div>
+        </section>
+      ) : (
+        /* ================================================================= */
+        /*  ACTIVE LIVE VOICE COURTROOM                                      */
+        /* ================================================================= */
+        <section className="space-y-4">
+          <div className="relative overflow-hidden rounded-3xl bg-ink p-5 text-paper shadow-xl sm:p-6">
+            <div
+              aria-hidden="true"
+              className="hg-ledger-lines pointer-events-none absolute inset-0 opacity-45"
+            />
+            <div className="relative flex flex-col">
+              {/* Top call bar */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-paper/15 bg-paper/10 px-2.5 py-1 text-[11px] font-medium">
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      session.verdict === "active"
+                        ? "animate-pulse bg-emerald-400"
+                        : session.verdict === "approved"
+                          ? "bg-emerald-400"
+                          : "bg-red-400"
+                    }`}
+                  />
+                  {hasDetectedItem
+                    ? `${session.itemName} · ${formatInr(session.amountInr)}`
+                    : "Tell Papa what you want to buy"}
+                </span>
+
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] text-paper/65">
+                    Turn {Math.min(3, userTurns)}/3
+                  </span>
+                  <button
+                    type="button"
+                    onClick={endCourt}
+                    title="End court"
+                    aria-label="End court"
+                    className="flex size-8 items-center justify-center rounded-full bg-paper/10 text-paper/80 transition hover:bg-red-500/80 hover:text-white"
+                  >
+                    <PhoneOff className="size-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Animated Talking Avatar + Meter */}
+              <div className="mt-5 flex flex-col items-center text-center">
+                <div className="relative flex size-24 items-center justify-center">
+                  {isSpeaking && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="hg-rec-ring absolute inset-0 rounded-full border-2 border-signal"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="hg-rec-ring hg-rec-ring-delay absolute inset-0 rounded-full border-2 border-signal"
+                      />
+                    </>
+                  )}
+                  <span
+                    className={`relative flex size-20 items-center justify-center rounded-full border-2 text-4xl transition ${
+                      isSpeaking
+                        ? "border-signal bg-signal/20 scale-105"
+                        : "border-paper/20 bg-paper/10"
+                    }`}
+                  >
+                    {PERSONA_META[session.persona].emoji}
+                  </span>
+                </div>
+
+                {/* Live Approval Meter */}
+                <div className="mt-4 w-full max-w-sm">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold">
+                      {PERSONA_META[session.persona].label} Approval:{" "}
+                      <span className="font-mono text-sm">{approvalPct}%</span>
+                      {latestPrism && latestPrism.approvalDelta !== 0 && (
+                        <span
+                          className={`ml-1.5 font-mono font-semibold ${
+                            latestPrism.approvalDelta > 0
+                              ? "text-emerald-300"
+                              : "text-red-300"
+                          }`}
+                        >
+                          ({latestPrism.approvalDelta > 0 ? "+" : ""}
+                          {latestPrism.approvalDelta}%)
+                        </span>
+                      )}
+                    </span>
+                    {latestPrism && latestPrism.latencyMs > 0 && (
+                      <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-paper/65">
+                        <Zap className="size-3 text-amber-300" aria-hidden="true" />
+                        {latestPrism.latencyMs}ms
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-paper/15">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${meterColor}`}
+                      style={{ width: `${approvalPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Big Clear Live Caption (Papa's Exact Words) */}
+                {lastParentTurn && (
+                  <div className="mt-5 w-full rounded-2xl border border-paper/15 bg-paper/10 px-4 py-3.5 text-left backdrop-blur-sm">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-paper/60">
+                      <span>
+                        {isSpeaking ? "Speaking now…" : `${PERSONA_META[session.persona].shortLabel} says`}
+                      </span>
+                      {lastParentTurn.audioBase64 && (
+                        <button
+                          type="button"
+                          onClick={replayLatestAudio}
+                          className="inline-flex items-center gap-1 rounded-full border border-paper/20 bg-paper/10 px-2 py-0.5 text-[10px] font-semibold text-paper hover:bg-paper/20"
+                        >
+                          <Volume2 className="size-3" aria-hidden="true" />
+                          Replay
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-sm leading-relaxed text-paper sm:text-[15px]">
+                      {lastParentTurn.text}
+                    </p>
+                    {lastParentTurn.audioBase64 && (
+                      <audio
+                        ref={audioRef}
+                        key={`${session.id}-${lastParentTurn.turnNumber}-${lastParentTurn.createdAt}`}
+                        autoPlay
+                        playsInline
+                        onPlay={() => setIsSpeaking(true)}
+                        onEnded={() => setIsSpeaking(false)}
+                        onPause={() => setIsSpeaking(false)}
+                        src={`data:audio/mpeg;base64,${lastParentTurn.audioBase64}`}
+                        className="sr-only"
+                      />
+                    )}
+                  </div>
+                )}
+
+                {/* Active Voice Control */}
+                {session.verdict === "active" ? (
+                  <div className="mt-6 flex flex-col items-center gap-3">
+                    {recording ? (
+                      <div className="relative flex size-20 items-center justify-center">
+                        <span
+                          aria-hidden="true"
+                          className="hg-rec-ring absolute inset-0 rounded-full border-2 border-signal"
+                        />
+                        <button
+                          type="button"
+                          onClick={stopVoiceDefense}
+                          aria-label="Stop speaking and send"
+                          className="relative flex size-16 items-center justify-center rounded-full bg-signal text-white shadow-lg shadow-signal/40"
+                        >
+                          <Square className="size-6 fill-current" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void startVoiceDefense()}
+                        aria-label="Tap to speak your answer"
+                        className="flex size-16 items-center justify-center rounded-full bg-signal text-white shadow-lg shadow-signal/40 transition hover:scale-105 hover:bg-signal-ink active:scale-95 disabled:opacity-55 sm:size-20"
+                      >
+                        {busy ? (
+                          <LoaderCircle className="size-7 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Mic className="size-7" aria-hidden="true" />
+                        )}
+                      </button>
+                    )}
+
+                    <p className="text-xs font-medium text-paper/80" role="status">
+                      {recording
+                        ? "Listening… tap stop when done"
+                        : busy
+                          ? busyLabel
+                          : userTurns === 0
+                            ? "Tap mic & tell Papa what you're buying + the ₹ price"
+                            : "Tap mic & defend your purchase"}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowTyping((v) => !v)}
+                      className="inline-flex items-center gap-1 text-[11px] text-paper/55 underline-offset-2 hover:text-paper hover:underline"
+                    >
+                      <Keyboard className="size-3" aria-hidden="true" />
+                      {showTyping ? "Hide keyboard" : "Type instead"}
+                    </button>
+
+                    {showTyping && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void submitTextExcuse();
+                        }}
+                        className="mt-1 flex w-full max-w-md gap-2"
+                      >
+                        <input
+                          type="text"
+                          disabled={busy || recording}
+                          value={excuseText}
+                          onChange={(e) => setExcuseText(e.target.value)}
+                          placeholder={
+                            userTurns === 0
+                              ? "e.g. Papa ₹2,499 ke headphones flash sale pe hain"
+                              : "Type your excuse…"
+                          }
+                          className="min-w-0 flex-1 rounded-xl border border-paper/20 bg-paper/10 px-3 py-2 text-sm text-paper placeholder:text-paper/45 outline-none focus:border-signal"
+                        />
+                        <button
+                          type="submit"
+                          disabled={busy || recording}
+                          aria-label="Send answer"
+                          className="inline-flex items-center gap-1 rounded-xl bg-paper px-3.5 py-2 text-xs font-semibold text-ink disabled:opacity-55"
+                        >
+                          <Send className="size-3.5" aria-hidden="true" />
+                          Send
+                        </button>
+                      </form>
+                    )}
+
+                    {error && (
+                      <p
+                        role="alert"
+                        className="mt-1 inline-flex items-center gap-1.5 rounded-xl border border-red-400/40 bg-red-500/20 px-3 py-1.5 text-xs text-red-100"
+                      >
+                        <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                        {error}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  /* FINAL VERDICT */
+                  <div className="mt-5 w-full rounded-2xl border border-paper/15 bg-paper/10 p-4 text-center">
+                    <div className="inline-flex items-center gap-2 text-base font-bold">
+                      {session.verdict === "approved" ? (
+                        <>
+                          <ShieldCheck className="size-5 text-emerald-400" aria-hidden="true" />
+                          <span className="text-emerald-300">
+                            APPROVED — SPEND PASS
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="size-5 text-red-300" aria-hidden="true" />
+                          <span className="text-red-200">
+                            REJECTED
+                            {session.amountSavedInr > 0
+                              ? ` — ${formatInr(session.amountSavedInr)} SAVED`
+                              : ""}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void copyRoast()}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-paper px-4 py-2 text-xs font-semibold text-ink hover:bg-paper/90"
+                      >
+                        {copiedRoast ? (
+                          <>
+                            <Check className="size-3.5 text-leaf" aria-hidden="true" />
+                            Copied!
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="size-3.5" aria-hidden="true" />
+                            Copy Roast Card
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={endCourt}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-signal px-4 py-2 text-xs font-semibold text-white hover:bg-signal-ink"
+                      >
+                        <RotateCcw className="size-3.5" aria-hidden="true" />
+                        Start New Court
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Clean Transcript Log (Previous Turns) */}
+          {session.turns.length > 1 && (
+            <section className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+              <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                Court transcript
+              </p>
+              <ul className="space-y-2 text-xs">
+                {session.turns.map((turn, idx) => (
+                  <li
+                    key={`tr-${idx}`}
+                    className={
+                      turn.role === "user"
+                        ? "rounded-xl bg-paper px-3 py-2 text-ink"
+                        : "rounded-xl border border-line bg-surface px-3 py-2 text-ink-soft"
+                    }
+                  >
+                    <span className="font-semibold text-ink">
+                      {turn.role === "user"
+                        ? `You (${turn.source === "voice" ? "voice" : "text"}): `
+                        : `${PERSONA_META[session.persona].shortLabel}: `}
+                    </span>
+                    {turn.text}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </section>
       )}

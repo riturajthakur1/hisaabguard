@@ -13,6 +13,7 @@ import {
 } from "@/lib/sarvam";
 import {
   evaluateCourtroomWithPrism,
+  extractPitchFromExcuse,
   generateParentReply,
   synthesizeParentVoice,
 } from "@/lib/sarvam-papapay";
@@ -146,11 +147,24 @@ export async function POST(request: NextRequest) {
 
     const updatedTurns = [...session.turns, userTurn];
 
+    // If this started as a 1-tap Open Court (no item/₹ yet), extract it directly from user speech!
+    let itemName = session.itemName;
+    let amountInr = session.amountInr;
+    let category = session.category;
+    if (amountInr <= 0 || itemName === "Pending confession") {
+      const extracted = await extractPitchFromExcuse(excuseText);
+      if (extracted.itemName) itemName = extracted.itemName;
+      if (extracted.amountInr > 0) amountInr = extracted.amountInr;
+      if (extracted.category !== "Other" || category === "Other") {
+        category = extracted.category;
+      }
+    }
+
     // 1. Score the full conversation via Sarvam Prism (~100 ms calibrated probabilities)
     const prism = await evaluateCourtroomWithPrism({
-      itemName: session.itemName,
-      amountInr: session.amountInr,
-      category: session.category,
+      itemName,
+      amountInr,
+      category,
       trapContext: session.trapContext,
       turns: updatedTurns,
       previousApprovalPct: session.approvalPct,
@@ -159,12 +173,16 @@ export async function POST(request: NextRequest) {
 
     // 2. Decide whether the case closes now or continues
     let verdict: CourtroomVerdict = "active";
-    if (prism.approvalPct >= 72 && (nextTurnNumber >= 2 || prism.recommendedVerdict === "approve")) {
-      verdict = "approved";
+    if (amountInr > 0) {
+      if (prism.approvalPct >= 72 && (nextTurnNumber >= 2 || prism.recommendedVerdict === "approve")) {
+        verdict = "approved";
+      } else if (nextTurnNumber >= 3) {
+        verdict = prism.approvalPct >= 62 ? "approved" : "rejected";
+      } else if (nextTurnNumber >= 2 && prism.approvalPct <= 22) {
+        verdict = "rejected";
+      }
     } else if (nextTurnNumber >= 3) {
-      verdict = prism.approvalPct >= 62 ? "approved" : "rejected";
-    } else if (nextTurnNumber >= 2 && prism.approvalPct <= 22) {
-      verdict = "rejected";
+      verdict = prism.approvalPct >= 65 ? "approved" : "rejected";
     }
 
     const stage =
@@ -178,9 +196,12 @@ export async function POST(request: NextRequest) {
     const replyText = await generateParentReply({
       persona: session.persona,
       language: session.language,
-      itemName: session.itemName,
-      amountInr: session.amountInr,
-      trapContext: session.trapContext,
+      itemName,
+      amountInr,
+      trapContext:
+        amountInr <= 0
+          ? "User hasn't stated the exact ₹ price yet — demand the exact price plainly."
+          : session.trapContext,
       turns: updatedTurns,
       prism,
       stage,
@@ -205,9 +226,12 @@ export async function POST(request: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
-    const amountSavedInr = verdict === "rejected" ? session.amountInr : 0;
+    const amountSavedInr = verdict === "rejected" && amountInr > 0 ? amountInr : 0;
     const savedSession = {
       ...session,
+      itemName,
+      amountInr,
+      category,
       turns: [...updatedTurns, parentTurn],
       approvalPct: prism.approvalPct,
       pImpulse: prism.pImpulse,

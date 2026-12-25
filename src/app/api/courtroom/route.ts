@@ -15,6 +15,7 @@ import { SarvamServiceError } from "@/lib/sarvam";
 import {
   evaluateCourtroomWithPrism,
   generateParentReply,
+  getOpenCourtGreeting,
   synthesizeParentVoice,
 } from "@/lib/sarvam-papapay";
 import { jsonError, resolveWorkspace, withWorkspaceCookie } from "@/lib/workspace";
@@ -28,9 +29,9 @@ const LANG_CODES = PAPAPAY_LANGUAGES.map((l) => l.code) as [
 
 const startCourtroomSchema = z
   .strictObject({
-    itemName: z.string().trim().min(1, "Enter what you want to buy").max(120),
-    amountInr: z.number().finite().positive().max(10_000_000),
-    category: z.enum(CATEGORIES),
+    itemName: z.string().trim().min(1).max(120).optional(),
+    amountInr: z.number().finite().positive().max(10_000_000).optional(),
+    category: z.enum(CATEGORIES).optional(),
     persona: z.enum(PARENT_PERSONAS).default("strict_dad"),
     language: z.enum(LANG_CODES).default("hi-IN"),
     trapContext: z.string().trim().max(500).optional(),
@@ -108,33 +109,58 @@ export async function POST(request: NextRequest) {
   }
 
   const input = parsed.data;
-  try {
-    const prism = await evaluateCourtroomWithPrism({
-      itemName: input.itemName,
-      amountInr: input.amountInr,
-      category: input.category,
-      trapContext: input.trapContext,
-      turns: [],
-      previousApprovalPct: null,
-      turnNumber: 0,
-    });
+  const isOpenCourt = !input.itemName || !input.amountInr;
 
-    const openingText = await generateParentReply({
-      persona: input.persona,
-      language: input.language,
-      itemName: input.itemName,
-      amountInr: input.amountInr,
-      trapContext: input.trapContext,
-      turns: [],
-      prism,
-      stage: "opening",
-    });
+  try {
+    let resolvedItem = input.itemName ?? "Pending confession";
+    let resolvedAmount = input.amountInr ? Math.round(input.amountInr * 100) / 100 : 0;
+    const resolvedCategory = input.category ?? "Other";
+
+    let prism;
+    let openingText: string;
+
+    if (isOpenCourt) {
+      // 1-Tap Open Court: Papa picks up immediately in anger, zero form required!
+      prism = {
+        approvalPct: 25,
+        approvalDelta: 0,
+        pImpulse: 0.75,
+        excuseQualityScore: 0.5,
+        recommendedVerdict: "interrogate_more" as const,
+        verdictProbabilities: { reject: 0.45, interrogate_more: 0.5, approve: 0.05 },
+        latencyMs: 0,
+      };
+      openingText = getOpenCourtGreeting(input.persona, input.language);
+    } else {
+      resolvedItem = input.itemName!;
+      resolvedAmount = Math.round(input.amountInr! * 100) / 100;
+      prism = await evaluateCourtroomWithPrism({
+        itemName: resolvedItem,
+        amountInr: resolvedAmount,
+        category: resolvedCategory,
+        trapContext: input.trapContext,
+        turns: [],
+        previousApprovalPct: null,
+        turnNumber: 0,
+      });
+
+      openingText = await generateParentReply({
+        persona: input.persona,
+        language: input.language,
+        itemName: resolvedItem,
+        amountInr: resolvedAmount,
+        trapContext: input.trapContext,
+        turns: [],
+        prism,
+        stage: "opening",
+      });
+    }
 
     const { audioBase64, speaker } = await synthesizeParentVoice({
       text: openingText,
       language: input.language,
       persona: input.persona,
-      intensity: prism.pImpulse >= 0.65 ? "angry" : "normal",
+      intensity: isOpenCourt || prism.pImpulse >= 0.65 ? "angry" : "normal",
     });
 
     const nowIso = new Date().toISOString();
@@ -145,15 +171,15 @@ export async function POST(request: NextRequest) {
       source: "system",
       audioBase64,
       speaker,
-      prism,
+      prism: isOpenCourt ? null : prism,
       createdAt: nowIso,
     };
 
     const session: CourtroomSession = {
       id: crypto.randomUUID(),
-      itemName: input.itemName,
-      amountInr: Math.round(input.amountInr * 100) / 100,
-      category: input.category,
+      itemName: resolvedItem,
+      amountInr: resolvedAmount,
+      category: resolvedCategory,
       persona: input.persona,
       language: input.language,
       trapContext: input.trapContext ?? null,

@@ -144,7 +144,7 @@ function ShareTargetContent() {
         </button>
 
         <h1 className="font-serif text-[19px] font-semibold tracking-tight text-ink">
-          Share to PakkaLoon
+          Share to PakkaLu
         </h1>
 
         <Link
@@ -321,7 +321,7 @@ export default function SharePage() {
     <Suspense
       fallback={
         <div className="flex min-h-dvh items-center justify-center bg-paper text-xs text-ink-soft">
-          Opening PakkaLoon Share…
+          Opening PakkaLu Share…
         </div>
       }
     >

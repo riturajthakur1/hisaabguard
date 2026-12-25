@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "PakkaLoon — Ask Before You Pay",
-    short_name: "PakkaLoon",
+    name: "PakkaLu — Ask Before You Pay",
+    short_name: "PakkaLu",
     description:
       "Share any Amazon/Flipkart product or scan a checkout bill, then survive a hands-free voice call with Papa, Mummy, or Uncle ji before you pay.",
     start_url: "/",

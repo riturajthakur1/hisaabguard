@@ -16,7 +16,7 @@ interface PakkaLoonLogoProps {
 export default function PakkaLoonLogo({
   size = 24,
   className = "",
-  label = "PakkaLoon",
+  label = "PakkaLu",
 }: PakkaLoonLogoProps) {
   return (
     <Image

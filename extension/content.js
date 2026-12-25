@@ -523,8 +523,8 @@
           <div class="pk-card">
             <div class="pk-top">
               <span class="pk-brand">
-                <img src="${logoUrl}" alt="PakkaLoon" />
-                pakkaloon
+                <img src="${logoUrl}" alt="PakkaLu" />
+                pakkalu
               </span>
               <button class="pk-close" data-action="close" aria-label="Dismiss">&times;</button>
             </div>
@@ -545,8 +545,8 @@
         <div class="pk-frame-wrap pk-hidden" data-el="frame">
           <div class="pk-frame-bar" data-el="drag-bar" title="Drag to move">
             <span class="pk-frame-title">
-              <img src="${logoUrl}" alt="PakkaLoon" />
-              <span data-el="frame-label">pakkaloon · Papa</span>
+              <img src="${logoUrl}" alt="PakkaLu" />
+              <span data-el="frame-label">pakkalu · Papa</span>
               <span class="pk-dot"></span>
             </span>
             <span class="pk-frame-actions">
@@ -564,7 +564,7 @@
               class="pk-iframe"
               data-el="iframe"
               allow="microphone; autoplay; clipboard-write"
-              title="PakkaLoon Voice Court"
+              title="PakkaLu Voice Court"
             ></iframe>
           </div>
         </div>
@@ -765,7 +765,7 @@
     const meta = PERSONAS[pKey];
     const desiredUrl = buildCallUrl(pKey);
 
-    shadowRoot.querySelector('[data-el="frame-label"]').textContent = `pakkaloon · ${meta.shortLabel}`;
+    shadowRoot.querySelector('[data-el="frame-label"]').textContent = `pakkalu · ${meta.shortLabel}`;
     shadowRoot.querySelector('[data-el="loader-text"]').textContent = `Connecting to ${meta.shortLabel}…`;
 
     const iframe = shadowRoot.querySelector('[data-el="iframe"]');

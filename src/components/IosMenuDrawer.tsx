@@ -63,7 +63,7 @@ export default function IosMenuDrawer({ open, active, onClose }: IosMenuDrawerPr
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="PakkaLoon menu">
+    <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="PakkaLu menu">
       <button
         type="button"
         aria-label="Close menu"
@@ -76,7 +76,7 @@ export default function IosMenuDrawer({ open, active, onClose }: IosMenuDrawerPr
             <PakkaLoonLogo size={26} className="text-ink" />
             <div>
               <p className="font-serif text-xl font-semibold leading-none tracking-tight text-ink">
-                pakkaloon
+                pakkalu
               </p>
               <p className="mt-0.5 text-[10.5px] text-ink-soft">by HisaabGuard</p>
             </div>

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="public/pakkaloon-logo.jpg" alt="PakkaLoon logo" width="88" />
+  <img src="public/pakkaloon-logo.jpg" alt="PakkaLu logo" width="88" />
 </p>
 
-<h1 align="center">pakkaloon</h1>
+<h1 align="center">pakkalu</h1>
 
 <p align="center">
   <strong>Ask Before You Pay.</strong><br/>
@@ -21,15 +21,15 @@
 
 | Home — Voice Courtroom Dialer | Inline EMI / Scan / Link Sheet | Papa's Vault & Custom Goals |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" alt="PakkaLoon Home" width="240" /> | <img src="docs/screenshots/emi-sheet.png" alt="PakkaLoon EMI Trap Sheet" width="240" /> | <img src="docs/screenshots/vault.png" alt="PakkaLoon Vault & Savings Goals" width="240" /> |
+| <img src="docs/screenshots/home.png" alt="PakkaLu Home" width="240" /> | <img src="docs/screenshots/emi-sheet.png" alt="PakkaLu EMI Trap Sheet" width="240" /> | <img src="docs/screenshots/vault.png" alt="PakkaLu Vault & Savings Goals" width="240" /> |
 
 *(Drop a screenshot of **Papa Peeks** running on Flipkart/Amazon in Chrome at `docs/screenshots/extension-peek.png` and it'll slot right in here!)*
 
 ---
 
-## Why Judges Love PakkaLoon
+## Why Judges Love PakkaLu
 
-Every budgeting app shows charts *after* you've already spent the money. **PakkaLoon** steps in **before** you tap Pay — using **all 5 Sarvam AI products** working together in one cohesive Indian consumer-protection loop:
+Every budgeting app shows charts *after* you've already spent the money. **PakkaLu** steps in **before** you tap Pay — using **all 5 Sarvam AI products** working together in one cohesive Indian consumer-protection loop:
 
 ```mermaid
 flowchart LR
@@ -45,13 +45,13 @@ flowchart LR
 3. **Unified Single-Screen Sheets (`IntakeSheet`):** **Scan Bill** (`Document AI` + `Prism`), **Paste Link** (1-tap clipboard paste + SSRF-safe auto-price fetch), and **EMI Trap** all open directly inside slide-up bottom sheets over `/` — zero page hopping.
 4. **Trap X-Ray (`/xray`):** Exposes **CCPA 2023 Dark Patterns** (*drip pricing*, *basket sneaking*, *false urgency*) and **Indian "No-Cost EMI" 18% GST on bank interest + processing fee + forfeited cash discount**, drafts a **National Consumer Helpline (1915)** complaint, and hands off full audit context straight into the live call.
 5. **Papa's Vault & Custom Savings Goals (`/vault`):** Create, edit, and delete your own **Savings Goals** (`PATCH` / `DELETE /api/goals`), with blocked impulse buys automatically filling your top **`Auto-fills`** goal + shareable **Roast Cards** (`navigator.share`).
-6. **PWA + Android Web Share Target (`/share`):** Install **PakkaLoon** to your phone home screen (`manifest.webmanifest`) and share products directly from Amazon/Flipkart into the courtroom.
+6. **PWA + Android Web Share Target (`/share`):** Install **PakkaLu** to your phone home screen (`manifest.webmanifest`) and share products directly from Amazon/Flipkart into the courtroom.
 
 ---
 
 ## All 5 Sarvam AI Products Working Together
 
-| # | Sarvam Product | Model ID | Role in PakkaLoon |
+| # | Sarvam Product | Model ID | Role in PakkaLu |
 |---|---|---|---|
 | 1 | **Saaras** (STT) | `saaras:v4` (`mode: "codemix"`) | Hands-free Hinglish / regional voice defense in every courtroom turn |
 | 2 | **Sarvam 105B** (LLM + Conversations) | `sarvam-105b` & `sarvam-105b-conversations` | CCPA dark-pattern & shared-link extraction (`105B`) + multi-turn, memory-aware parent dialogue (`105B Conversations`) |
@@ -63,7 +63,7 @@ flowchart LR
 
 ## Evidence Base (Why This Changes Behavior)
 
-| Evidence / Regulation | Verified Finding | PakkaLoon Mechanism |
+| Evidence / Regulation | Verified Finding | PakkaLu Mechanism |
 |---|---|---|
 | **Ashraf, Karlan & Yin (2006, *QJE*)** | Commitment savings devices lifted real savings balances by **81 percentage points** over 12 months | **Voice Commitment Courtroom** + **Auto-filling Savings Goals** |
 | **NPCI / PIB (FY 2025–26) + Prelec & Loewenstein (1998)** | UPI peaked at **25.46B txns/month** (~₹1,260 avg ticket), erasing the "pain of paying" | Social/family friction (*"Pakka loon?"*) + **Buy Now nudge** |

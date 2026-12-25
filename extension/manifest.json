@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "PakkaLoon — Ask Before You Pay",
+  "name": "PakkaLu — Ask Before You Pay",
   "version": "1.0.0",
   "description": "Papa, Mummy, or Uncle ji peeks out on Amazon, Flipkart, Myntra, Swiggy & Zepto to talk you out of impulse buys and hidden fee traps.",
   "permissions": ["storage"],
@@ -10,7 +10,7 @@
     "128": "assets/icon-128.png"
   },
   "action": {
-    "default_title": "PakkaLoon — Ask Before You Pay",
+    "default_title": "PakkaLu — Ask Before You Pay",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "assets/icon-16.png",

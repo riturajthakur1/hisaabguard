@@ -20,10 +20,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "PakkaLoon — Ask Before You Pay",
+  title: "PakkaLu — Ask Before You Pay",
   description:
     "X-ray Indian checkout dark patterns & No-Cost EMI GST traps, then survive a hands-free 3-turn Hinglish voice call with your family before paying. Powered by 5 Sarvam AI products.",
-  applicationName: "PakkaLoon",
+  applicationName: "PakkaLu",
 };
 
 export const viewport: Viewport = {

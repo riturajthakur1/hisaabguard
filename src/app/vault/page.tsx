@@ -195,7 +195,7 @@ export default function VaultPage() {
 
   async function copyCard(s: CourtroomSession) {
     const label = PERSONA_META[s.persona].label;
-    const text = `🚫 ${label} REJECTED my ${formatInr(s.amountInr)} "${s.itemName}"!\n"${s.roastQuote}"\nSaved ${formatInr(s.amountSavedInr)} with PakkaLoon: https://hisaabguard.vercel.app`;
+    const text = `🚫 ${label} REJECTED my ${formatInr(s.amountInr)} "${s.itemName}"!\n"${s.roastQuote}"\nSaved ${formatInr(s.amountSavedInr)} with PakkaLu: https://hisaabguard.vercel.app`;
     await navigator.clipboard.writeText(text).catch(() => undefined);
     setCopiedId(s.id);
     setTimeout(() => setCopiedId(null), 2000);
@@ -485,7 +485,7 @@ export default function VaultPage() {
             <div className="px-5 py-10 text-center">
               <p className="text-sm font-medium text-ink">No verdicts yet</p>
               <p className="mt-1 text-xs text-ink-soft">
-                Enter PakkaLoon&apos;s Courtroom and try defending a ₹2,499 impulse buy!
+                Enter PakkaLu&apos;s Courtroom and try defending a ₹2,499 impulse buy!
               </p>
             </div>
           ) : (

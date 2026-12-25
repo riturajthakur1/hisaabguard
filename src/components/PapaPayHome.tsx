@@ -534,7 +534,7 @@ export default function PapaPayHome() {
         setLatestPrism(typed.prism);
         if (typed.updatedGoal) setGoal(typed.updatedGoal);
       } catch {
-        setError("Network error — couldn't connect to PakkaLoon.");
+        setError("Network error — couldn't connect to PakkaLu.");
         stopMicHardware();
       } finally {
         setBusy(false);
@@ -786,12 +786,12 @@ export default function PapaPayHome() {
     const label = PERSONA_META[session.persona].label;
     const text =
       session.verdict === "rejected"
-        ? `🚫 ${label} REJECTED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nSaved ${formatInr(session.amountSavedInr)} with PakkaLoon: https://hisaabguard.vercel.app`
-        : `✅ ${label} APPROVED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nTry PakkaLoon: https://hisaabguard.vercel.app`;
+        ? `🚫 ${label} REJECTED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nSaved ${formatInr(session.amountSavedInr)} with PakkaLu: https://hisaabguard.vercel.app`
+        : `✅ ${label} APPROVED my ${formatInr(session.amountInr)} "${session.itemName}"!\n\n"${session.roastQuote}"\n\nTry PakkaLu: https://hisaabguard.vercel.app`;
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({
-          title: "PakkaLoon Verdict",
+          title: "PakkaLu Verdict",
           text,
           url: "https://hisaabguard.vercel.app",
         });
@@ -876,7 +876,7 @@ export default function PapaPayHome() {
         <div className="inline-flex items-center gap-2">
           <PakkaLoonLogo size={22} className="text-ink" />
           <span className="font-serif text-[19px] font-semibold tracking-tight text-ink">
-            pakkaloon
+            pakkalu
           </span>
           {session && (
             <span className="ml-0.5 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">

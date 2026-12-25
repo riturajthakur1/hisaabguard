@@ -1,17 +1,29 @@
 @import "tailwindcss";
 
 @theme inline {
+  /* Sarvam-inspired crisp white editorial surface & charcoal ink */
   --color-paper: #ffffff;
-  --color-surface: #f4f6f9;
-  --color-ink: #111318;
-  --color-ink-soft: #5f6672;
-  --color-line: #e6e9ef;
-  --color-signal: #1a73e8;
-  --color-signal-ink: #1557b0;
-  --color-leaf: #0f7a5c;
-  --color-danger: #d93025;
+  --color-surface: #f6f5f2;
+  --color-ink: #18181b;
+  --color-ink-soft: #5e5a54;
+  --color-line: #e6e3dc;
 
-  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
+  /* Exact Sarvam AI heritage swatches (sarvam.ai/brand) */
+  --color-sarvam-forest: #293a18;
+  --color-sarvam-magenta: #b1205f;
+  --color-sarvam-marigold: #febf2b;
+  --color-sarvam-vermilion: #c11317;
+  --color-sarvam-ochre: #9e5f0a;
+
+  /* Semantic aliases mapped to Sarvam tokens */
+  --color-signal: #18181b;
+  --color-signal-ink: #0f0f12;
+  --color-leaf: #293a18;
+  --color-danger: #c11317;
+
+  /* Editorial serif (Season Mix analog) + Geometric sans (Matter analog) + Mono */
+  --font-serif: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -28,74 +40,95 @@
   }
 
   ::selection {
-    background: rgba(26, 115, 232, 0.16);
+    background: rgba(254, 191, 43, 0.28);
   }
 }
 
-/* Soft Gemini-inspired bottom atmospheric glows per persona */
+/* Sarvam blue-to-orange atmospheric spectrum glows per persona */
 .pp-glow-dad {
   background:
-    radial-gradient(120% 55% at 50% 100%, rgba(169, 203, 255, 0.62) 0%, rgba(214, 230, 255, 0.34) 45%, rgba(255, 255, 255, 0) 78%),
-    radial-gradient(80% 35% at 15% 100%, rgba(196, 212, 255, 0.35) 0%, transparent 70%);
+    radial-gradient(95% 50% at 22% 100%, rgba(193, 204, 245, 0.62) 0%, rgba(193, 204, 245, 0.16) 52%, transparent 78%),
+    radial-gradient(90% 46% at 82% 100%, rgba(241, 197, 170, 0.52) 0%, rgba(254, 191, 43, 0.16) 46%, transparent 78%);
 }
 
 .pp-glow-mom {
   background:
-    radial-gradient(120% 55% at 50% 100%, rgba(247, 202, 224, 0.56) 0%, rgba(252, 229, 240, 0.32) 45%, rgba(255, 255, 255, 0) 78%),
-    radial-gradient(80% 35% at 85% 100%, rgba(253, 223, 200, 0.32) 0%, transparent 70%);
+    radial-gradient(95% 50% at 25% 100%, rgba(177, 32, 95, 0.18) 0%, rgba(241, 197, 170, 0.24) 48%, transparent 78%),
+    radial-gradient(85% 44% at 80% 100%, rgba(193, 204, 245, 0.36) 0%, transparent 78%);
 }
 
 .pp-glow-uncle {
   background:
-    radial-gradient(120% 55% at 50% 100%, rgba(173, 230, 208, 0.54) 0%, rgba(219, 244, 234, 0.3) 45%, rgba(255, 255, 255, 0) 78%),
-    radial-gradient(80% 35% at 80% 100%, rgba(244, 228, 182, 0.28) 0%, transparent 70%);
+    radial-gradient(95% 50% at 24% 100%, rgba(254, 191, 43, 0.32) 0%, rgba(158, 95, 10, 0.12) 48%, transparent 78%),
+    radial-gradient(85% 44% at 82% 100%, rgba(41, 58, 24, 0.14) 0%, transparent 78%);
 }
 
-/* Floating iOS frosted surfaces */
+/* Floating frosted iOS surfaces */
 .pp-ios-pill {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   box-shadow:
-    0 14px 36px -12px rgba(17, 19, 24, 0.14),
-    0 3px 10px -2px rgba(17, 19, 24, 0.06),
-    0 0 0 1px rgba(17, 19, 24, 0.045);
+    0 14px 36px -12px rgba(24, 24, 27, 0.14),
+    0 3px 10px -2px rgba(24, 24, 27, 0.06),
+    0 0 0 1px rgba(24, 24, 27, 0.06);
 }
 
 .pp-ios-circle {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow:
-    0 4px 16px -4px rgba(17, 19, 24, 0.1),
-    0 1px 3px rgba(17, 19, 24, 0.05),
-    0 0 0 1px rgba(17, 19, 24, 0.05);
+    0 4px 16px -4px rgba(24, 24, 27, 0.1),
+    0 1px 3px rgba(24, 24, 27, 0.05),
+    0 0 0 1px rgba(24, 24, 27, 0.06);
 }
 
 .pp-sheet-shadow {
   box-shadow:
-    0 -12px 40px -8px rgba(17, 19, 24, 0.16),
-    0 0 0 1px rgba(17, 19, 24, 0.04);
+    0 -12px 40px -8px rgba(24, 24, 27, 0.16),
+    0 0 0 1px rgba(24, 24, 27, 0.05);
 }
 
+/* Sarvam-inspired scalloped arch shape for main avatar frame */
+.pp-gateway-arch {
+  border-radius: 50% 50% 28% 28% / 44% 44% 24% 24%;
+}
+
+/* Concentric mandala / voice rings */
 @keyframes hg-ring {
   0% {
     transform: scale(0.92);
-    opacity: 0.55;
+    opacity: 0.6;
   }
   75%,
   100% {
-    transform: scale(1.42);
+    transform: scale(1.36);
     opacity: 0;
   }
 }
 
 .hg-rec-ring {
-  animation: hg-ring 1.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+  animation: hg-ring 1.75s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
 }
 
 .hg-rec-ring-delay {
-  animation-delay: 0.65s;
+  animation-delay: 0.6s;
+}
+
+/* Subtle speaking micro-pulse on avatar */
+@keyframes pp-speak {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+.pp-speaking {
+  animation: pp-speak 0.85s ease-in-out infinite;
 }
 
 @keyframes pp-sheet-up {
@@ -115,6 +148,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hg-rec-ring,
+  .pp-speaking,
   .pp-sheet-up {
     animation: none;
   }

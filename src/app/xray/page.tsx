@@ -18,6 +18,7 @@ import {
   Zap,
 } from "lucide-react";
 import IosMenuDrawer from "@/components/IosMenuDrawer";
+import PersonaAvatar from "@/components/PersonaAvatar";
 import { formatInr } from "@/lib/format";
 import {
   PAPAPAY_LANGUAGES,
@@ -195,7 +196,7 @@ export default function XrayPage() {
           <Equal className="size-[18px]" aria-hidden="true" />
         </button>
 
-        <h1 className="text-[16px] font-semibold tracking-tight text-ink">
+        <h1 className="font-serif text-[19px] font-semibold tracking-tight text-ink">
           Trap X-Ray
         </h1>
 
@@ -511,13 +512,13 @@ export default function XrayPage() {
                   <Link
                     key={personaId}
                     href={courtroomHrefFor(personaId)}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+                    className={`inline-flex items-center justify-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition ${
                       isPrimary
-                        ? "bg-signal text-white shadow-sm hover:bg-signal-ink"
-                        : "border border-line bg-surface text-ink hover:border-signal/60 hover:text-signal-ink"
+                        ? "bg-sarvam-forest text-white shadow-sm hover:bg-[#1f2c12]"
+                        : "border border-line bg-surface text-ink hover:border-ink/30"
                     }`}
                   >
-                    <span aria-hidden="true">{meta.emoji}</span>
+                    <PersonaAvatar persona={personaId} size="sm" variant="circle" />
                     <span>Talk to {meta.shortLabel}</span>
                     <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
                   </Link>

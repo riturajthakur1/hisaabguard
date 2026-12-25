@@ -65,7 +65,7 @@ export default function IosMenuDrawer({ open, active, onClose }: IosMenuDrawerPr
       <aside className="relative z-10 flex h-full w-[min(82vw,310px)] flex-col bg-paper px-4 pb-6 pt-[max(1.25rem,env(safe-area-inset-top))] shadow-2xl">
         <div className="flex items-center justify-between px-1 pb-4">
           <div>
-            <p className="text-lg font-semibold tracking-tight text-ink">PapaPay</p>
+            <p className="font-serif text-xl font-semibold tracking-tight text-ink">papapay</p>
             <p className="text-[11px] text-ink-soft">by HisaabGuard</p>
           </div>
           <button
@@ -89,13 +89,13 @@ export default function IosMenuDrawer({ open, active, onClose }: IosMenuDrawerPr
                 aria-current={isActive ? "page" : undefined}
                 className={`flex items-center gap-3 rounded-2xl px-3.5 py-3 transition ${
                   isActive
-                    ? "bg-blue-50 text-signal-ink"
-                    : "text-ink hover:bg-surface"
+                    ? "bg-surface text-ink ring-1 ring-line"
+                    : "text-ink hover:bg-surface/70"
                 }`}
               >
                 <span
                   className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${
-                    isActive ? "bg-signal text-white" : "bg-surface text-ink"
+                    isActive ? "bg-ink text-white" : "bg-surface text-ink"
                   }`}
                 >
                   <Icon className="size-4" aria-hidden="true" />

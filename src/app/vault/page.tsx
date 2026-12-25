@@ -13,6 +13,7 @@ import {
   Volume2,
 } from "lucide-react";
 import IosMenuDrawer from "@/components/IosMenuDrawer";
+import PersonaAvatar from "@/components/PersonaAvatar";
 import ResearchDrawer from "@/components/ResearchDrawer";
 import { formatInr } from "@/lib/format";
 import { PERSONA_META, type CourtroomSession } from "@/lib/papapay-types";
@@ -91,7 +92,7 @@ export default function VaultPage() {
           <Equal className="size-[18px]" aria-hidden="true" />
         </button>
 
-        <h1 className="text-[16px] font-semibold tracking-tight text-ink">
+        <h1 className="font-serif text-[19px] font-semibold tracking-tight text-ink">
           Papa&apos;s Vault
         </h1>
 
@@ -111,13 +112,9 @@ export default function VaultPage() {
 
       {/* Hero Stats */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="relative overflow-hidden rounded-2xl bg-ink p-5 text-paper shadow-sm">
-          <div
-            aria-hidden="true"
-            className="hg-ledger-lines pointer-events-none absolute inset-0"
-          />
+        <div className="relative overflow-hidden rounded-3xl bg-sarvam-forest p-5 text-paper shadow-sm">
           <div className="relative">
-            <p className="text-xs uppercase tracking-wide text-paper/65">
+            <p className="text-xs uppercase tracking-wide text-paper/75">
               Total locked in Vault
             </p>
             <p className="mt-1 font-mono text-3xl font-semibold tabular-nums">
@@ -204,8 +201,8 @@ export default function VaultPage() {
                           ? `Saved ${formatInr(s.amountSavedInr)}`
                           : s.verdict}
                       </span>
-                      <span className="text-xs text-ink-soft">
-                        {PERSONA_META[s.persona].emoji}{" "}
+                      <span className="inline-flex items-center gap-1.5 text-xs text-ink-soft">
+                        <PersonaAvatar persona={s.persona} size="sm" variant="circle" />
                         {PERSONA_META[s.persona].label}
                       </span>
                     </div>

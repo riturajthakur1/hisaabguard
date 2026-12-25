@@ -29,6 +29,7 @@ import {
   Zap,
 } from "lucide-react";
 import IosMenuDrawer from "./IosMenuDrawer";
+import PersonaAvatar from "./PersonaAvatar";
 import { CATEGORIES } from "@/lib/constants";
 import { DEMO_SCENARIOS, type DemoScenario } from "@/lib/emi-math";
 import { formatInr } from "@/lib/format";
@@ -797,8 +798,8 @@ export default function PapaPayHome() {
 
         <div className="inline-flex items-center gap-1.5">
           <Gavel className="size-4 text-ink" aria-hidden="true" />
-          <span className="text-[16px] font-bold tracking-tight text-ink">
-            PapaPay
+          <span className="font-serif text-[19px] font-semibold tracking-tight text-ink">
+            papapay
           </span>
           {session && (
             <span className="ml-0.5 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-danger">
@@ -829,33 +830,28 @@ export default function PapaPayHome() {
               Live Voice Spend Courtroom
             </span>
 
-            {/* Big Avatar Ring (ready for user's 3D Memoji PNGs) */}
-            <div className="relative mt-5 flex size-28 items-center justify-center">
-              <span
-                aria-hidden="true"
-                className="absolute inset-0 rounded-full bg-surface ring-1 ring-line"
+            {/* Big Sarvam Gateway Arch Portrait Avatar */}
+            <div className="mt-5">
+              <PersonaAvatar
+                persona={activePersona}
+                size="xl"
+                variant="arch"
               />
-              <span
-                className="relative flex size-24 items-center justify-center rounded-full bg-white text-6xl shadow-[0_10px_30px_-10px_rgba(17,19,24,0.16)]"
-                aria-hidden="true"
-              >
-                {activePersonaMeta.emoji}
-              </span>
             </div>
 
-            <h1 className="mt-5 text-[26px] font-bold leading-[1.18] tracking-[-0.025em] text-ink">
+            <h1 className="mt-5 font-serif text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-ink">
               {handoffLoading
                 ? `Briefing ${activePersonaMeta.shortLabel}…`
                 : `Convince ${activePersonaMeta.shortLabel} before you pay.`}
             </h1>
-            <p className="mt-2 max-w-[290px] text-[13.5px] leading-relaxed text-ink-soft">
+            <p className="mt-2 max-w-[295px] text-[13.5px] leading-relaxed text-ink-soft">
               {handoffLoading
                 ? "Loading exact caught fees & EMI math from your X-Ray scan."
                 : "Mic starts hands-free automatically — defend your purchase in 3 turns or it gets locked in your Vault."}
             </p>
 
-            {/* 3-Persona Tactile Switcher */}
-            <div className="mt-5 inline-flex rounded-full bg-surface p-1 ring-1 ring-line/70">
+            {/* 3-Persona Tactile Switcher with Real Portraits */}
+            <div className="mt-5 inline-flex items-center gap-1 rounded-full bg-surface p-1 ring-1 ring-line/80">
               {PARENT_PERSONAS.map((p) => {
                 const meta = PERSONA_META[p];
                 const selected = persona === p;
@@ -865,13 +861,14 @@ export default function PapaPayHome() {
                     type="button"
                     disabled={busy || handoffLoading}
                     onClick={() => setPersona(p)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-full py-1 pl-1.5 pr-3 text-xs font-semibold transition ${
                       selected
-                        ? "bg-white text-ink shadow-sm"
+                        ? "bg-white text-ink shadow-sm ring-1 ring-line/70"
                         : "text-ink-soft hover:text-ink"
                     }`}
                   >
-                    {meta.emoji} {meta.shortLabel}
+                    <PersonaAvatar persona={p} size="sm" variant="circle" />
+                    <span>{meta.shortLabel}</span>
                   </button>
                 );
               })}
@@ -887,12 +884,12 @@ export default function PapaPayHome() {
               <ChevronDown className="size-3.5" aria-hidden="true" />
             </button>
 
-            {/* ONE Unmistakable Live Call Button */}
+            {/* ONE Unmistakable Live Call Button (Sarvam Forest #293A18) */}
             <button
               type="button"
               disabled={busy || handoffLoading}
               onClick={() => void launchCourt()}
-              className="mt-6 inline-flex w-full max-w-[280px] items-center justify-center gap-2.5 rounded-full bg-[#16a34a] px-7 py-4 text-[16px] font-bold text-white shadow-[0_14px_30px_-10px_rgba(22,163,74,0.55)] transition hover:bg-[#15803d] active:scale-[0.98] disabled:opacity-65"
+              className="mt-6 inline-flex w-full max-w-[280px] items-center justify-center gap-2.5 rounded-full bg-sarvam-forest px-7 py-4 text-[16px] font-semibold text-white shadow-[0_14px_30px_-10px_rgba(41,58,24,0.48)] transition hover:bg-[#1f2c12] active:scale-[0.98] disabled:opacity-65"
             >
               {busy || handoffLoading ? (
                 <>
@@ -1046,38 +1043,15 @@ export default function PapaPayHome() {
             )}
           </div>
 
-          {/* Center Calling Stage — Big Avatar + Live Subtitle Caption */}
+          {/* Center Calling Stage — Big Gateway Arch Avatar (Live Idle <-> Speaking Swap!) */}
           <div className="my-4 flex flex-col items-center text-center">
-            <div className="relative flex size-32 items-center justify-center">
-              {(isSpeaking || (recording && speechDetected)) && (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className={`hg-rec-ring absolute inset-0 rounded-full border-2 ${
-                      isSpeaking ? "border-signal" : "border-[#16a34a]"
-                    }`}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className={`hg-rec-ring hg-rec-ring-delay absolute inset-0 rounded-full border-2 ${
-                      isSpeaking ? "border-signal" : "border-[#16a34a]"
-                    }`}
-                  />
-                </>
-              )}
-              <span
-                className={`relative flex size-24 items-center justify-center rounded-full bg-white text-6xl shadow-[0_14px_40px_-10px_rgba(17,19,24,0.18)] ring-4 transition-transform duration-300 ${
-                  isSpeaking
-                    ? "scale-105 ring-signal/35"
-                    : recording
-                      ? "ring-[#16a34a]/35"
-                      : "ring-surface"
-                }`}
-                aria-hidden="true"
-              >
-                {activePersonaMeta.emoji}
-              </span>
-            </div>
+            <PersonaAvatar
+              persona={activePersona}
+              speaking={isSpeaking}
+              listening={recording && speechDetected}
+              size="xl"
+              variant="arch"
+            />
 
             <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-ink-soft">
               {activePersonaMeta.label} · {activeLangLabel}
@@ -1088,11 +1062,11 @@ export default function PapaPayHome() {
               <span
                 className={`size-2 rounded-full ${
                   recording
-                    ? "animate-pulse bg-[#16a34a]"
+                    ? "animate-pulse bg-sarvam-forest"
                     : isSpeaking
-                      ? "animate-pulse bg-signal"
+                      ? "animate-pulse bg-sarvam-magenta"
                       : busy
-                        ? "animate-pulse bg-amber-500"
+                        ? "animate-pulse bg-sarvam-marigold"
                         : micMuted
                           ? "bg-danger"
                           : "bg-ink-soft/40"
@@ -1104,7 +1078,7 @@ export default function PapaPayHome() {
                   {[0.35, 0.7, 1, 0.55].map((mult, i) => (
                     <span
                       key={i}
-                      className="w-0.5 rounded-full bg-[#16a34a] transition-all duration-75"
+                      className="w-0.5 rounded-full bg-sarvam-forest transition-all duration-75"
                       style={{
                         height: `${Math.max(3, Math.round(micLevel * mult * 14))}px`,
                       }}
@@ -1281,7 +1255,7 @@ export default function PapaPayHome() {
                       micMuted
                         ? "bg-ink text-white"
                         : recording
-                          ? "bg-[#16a34a] text-white shadow-sm"
+                          ? "bg-sarvam-forest text-white shadow-sm"
                           : "bg-surface text-ink"
                     }`}
                   >

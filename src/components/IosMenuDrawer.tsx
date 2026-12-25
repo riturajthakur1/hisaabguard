@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { Gavel, Lock, ScanSearch, Sparkles, X } from "lucide-react";
+import { Gavel, Link2, Lock, ScanSearch, Sparkles, X } from "lucide-react";
 import PakkaLoonLogo from "./PakkaLoonLogo";
 
-export type NavTab = "courtroom" | "xray" | "vault";
+export type NavTab = "courtroom" | "xray" | "share" | "vault";
 
 interface IosMenuDrawerProps {
   open: boolean;
@@ -33,6 +33,13 @@ const ITEMS: Array<{
     label: "Trap X-Ray",
     subtitle: "Expose dark patterns & No-Cost EMI math",
     icon: ScanSearch,
+  },
+  {
+    id: "share",
+    href: "/share",
+    label: "Share Link",
+    subtitle: "Import Amazon / Flipkart product into call",
+    icon: Link2,
   },
   {
     id: "vault",

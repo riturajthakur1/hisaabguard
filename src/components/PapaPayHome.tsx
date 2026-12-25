@@ -11,6 +11,7 @@ import {
   Equal,
   Headphones,
   Keyboard,
+  Link2,
   LoaderCircle,
   Lock,
   Mic,
@@ -85,8 +86,6 @@ export default function PapaPayHome() {
   });
 
   const [vaultSavedInr, setVaultSavedInr] = useState(0);
-  const [rejectedCount, setRejectedCount] = useState(0);
-  const [approvedCount, setApprovedCount] = useState(0);
 
   const [session, setSession] = useState<CourtroomSession | null>(null);
   const [latestPrism, setLatestPrism] = useState<PrismTurnScore | null>(null);
@@ -217,12 +216,8 @@ export default function PapaPayHome() {
       if (!res.ok) return;
       const data = (await res.json()) as {
         totalSavedInr: number;
-        approvedCount: number;
-        rejectedCount: number;
       };
       setVaultSavedInr(data.totalSavedInr);
-      setApprovedCount(data.approvedCount);
-      setRejectedCount(data.rejectedCount);
     } catch {
       // Ignore background refresh error.
     }
@@ -526,13 +521,9 @@ export default function PapaPayHome() {
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as {
           totalSavedInr: number;
-          approvedCount: number;
-          rejectedCount: number;
         };
         if (!cancelled) {
           setVaultSavedInr(data.totalSavedInr);
-          setApprovedCount(data.approvedCount);
-          setRejectedCount(data.rejectedCount);
         }
       } catch {
         // Ignore.
@@ -947,35 +938,35 @@ export default function PapaPayHome() {
 
           {/* Distinct PapaPay Tools & Quick Cases (NOT chatbot prompts) */}
           <div className="pp-fade-up pp-delay-4 mt-6 space-y-3">
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-3 gap-2">
               <Link
                 href="/xray"
-                className="flex items-center gap-2.5 rounded-2xl bg-surface p-3.5 ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.98]"
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface p-3 text-center ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.98]"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-signal shadow-sm">
+                <span className="flex size-8 items-center justify-center rounded-xl bg-white text-ink shadow-sm">
                   <ScanSearch className="size-4" aria-hidden="true" />
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold text-ink">Trap X-Ray</span>
-                  <span className="block truncate text-[10.5px] text-ink-soft">
-                    Scan EMI &amp; fees
-                  </span>
+                <span className="text-[11px] font-bold text-ink">Trap X-Ray</span>
+              </Link>
+
+              <Link
+                href="/share"
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface p-3 text-center ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.98]"
+              >
+                <span className="flex size-8 items-center justify-center rounded-xl bg-white text-sarvam-ochre shadow-sm">
+                  <Link2 className="size-4" aria-hidden="true" />
                 </span>
+                <span className="text-[11px] font-bold text-ink">Paste Link</span>
               </Link>
 
               <Link
                 href="/vault"
-                className="flex items-center gap-2.5 rounded-2xl bg-surface p-3.5 ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.98]"
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface p-3 text-center ring-1 ring-line/60 transition hover:bg-black/[0.04] active:scale-[0.98]"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-leaf shadow-sm">
+                <span className="flex size-8 items-center justify-center rounded-xl bg-white text-leaf shadow-sm">
                   <Lock className="size-4" aria-hidden="true" />
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold text-ink">Papa&apos;s Vault</span>
-                  <span className="block truncate text-[10.5px] text-ink-soft">
-                    {rejectedCount} blocked · {approvedCount} ok
-                  </span>
-                </span>
+                <span className="text-[11px] font-bold text-ink">Vault</span>
               </Link>
             </div>
 

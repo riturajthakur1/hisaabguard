@@ -431,6 +431,74 @@ export async function incrementPrimaryGoalSavings(
   });
 }
 
+export async function updateGoal(
+  workspaceId: string,
+  input: { id: string; name?: string; targetInr?: number; savedInr?: number },
+): Promise<SavingsGoal | null> {
+  if (shouldUseSupabase()) {
+    const client = getSupabaseClient()!;
+    const patch: Record<string, unknown> = {};
+    if (input.name !== undefined) patch.name = input.name;
+    if (input.targetInr !== undefined) patch.target_inr = Math.round(input.targetInr * 100) / 100;
+    if (input.savedInr !== undefined) patch.saved_inr = Math.round(input.savedInr * 100) / 100;
+
+    const { data, error } = await client
+      .from("savings_goals")
+      .update(patch)
+      .eq("workspace_id", workspaceId)
+      .eq("id", input.id)
+      .select("id, name, target_inr, saved_inr, target_date, created_at")
+      .maybeSingle();
+
+    if (error) throw new Error(`Supabase goal update failed: ${error.message}`);
+    if (!data) return null;
+    return {
+      id: String(data.id),
+      name: String(data.name),
+      targetInr: Number(data.target_inr),
+      savedInr: Number(data.saved_inr),
+      targetDate: data.target_date ? String(data.target_date) : null,
+      createdAt: String(data.created_at),
+    };
+  }
+
+  return withJson(async () => {
+    const state = await readJsonState();
+    const ws = ensureJsonWorkspace(state, workspaceId);
+    const target = ws.goals.find((g) => g.id === input.id);
+    if (!target) return null;
+    if (input.name !== undefined) target.name = input.name;
+    if (input.targetInr !== undefined) target.targetInr = Math.round(input.targetInr * 100) / 100;
+    if (input.savedInr !== undefined) target.savedInr = Math.round(input.savedInr * 100) / 100;
+    await writeJsonState(state);
+    return target;
+  });
+}
+
+export async function deleteGoal(workspaceId: string, goalId: string): Promise<boolean> {
+  if (shouldUseSupabase()) {
+    const client = getSupabaseClient()!;
+    const { data, error } = await client
+      .from("savings_goals")
+      .delete()
+      .eq("workspace_id", workspaceId)
+      .eq("id", goalId)
+      .select("id");
+    if (error) throw new Error(`Supabase goal delete failed: ${error.message}`);
+    return Boolean(data && data.length > 0);
+  }
+
+  return withJson(async () => {
+    const state = await readJsonState();
+    const ws = ensureJsonWorkspace(state, workspaceId);
+    const before = ws.goals.length;
+    ws.goals = ws.goals.filter((g) => g.id !== goalId);
+    if (ws.goals.length === before) return false;
+    await writeJsonState(state);
+    return true;
+  });
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Impulse Checks (Sarvam Prism)                                             */
 /* -------------------------------------------------------------------------- */

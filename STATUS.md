@@ -5,7 +5,7 @@
 - **Last Updated:** 2026-12-25 11:41 IST *(Rebranded to **PakkaLoon** + Custom Geometric Logo!)*
 - **Current Phase:** **PapaPay MVP LIVE (`/` Courtroom · `/xray` Trap X-Ray · `/vault` Papa's Vault)**
 - **Overall Stage (Hackathon Rubric):** `building` → `shipped`-ready (record 90s demo video + run `docs/supabase-papapay.sql` + submit Update #2 / Social Posts / Tally Feedback)
-- **Active Next Action:** Run `docs/supabase-papapay.sql` in Supabase SQL Editor, test PapaPay live on `https://hisaabguard.vercel.app`, record 90s demo video, submit **Update #2**, **Tally Feedback** (+10 pts), and **Social Posts #1 & #2** (+20 pts)!
+- **Active Next Action:** **Tomorrow (Dec 26):** Add **PWA `manifest.json` + Web Share Target API** (`Amazon / Flipkart Share → PakkaLoon` auto-imports product name, ₹ price & URL straight into Courtroom), add `uncle-speaking.jpg` avatar, record 90s demo video, submit **Update #2**, **Tally Feedback** (+10 pts), and **Social Posts #1 & #2** (+20 pts)!
 - **Hard Deadline:** **Dec 30, 2026, 12:00 AM IST** (target final leaderboard update by **Dec 29, 5:00 PM IST** to clear the ~3h review window).
 
 ---

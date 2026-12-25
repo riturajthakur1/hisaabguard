@@ -2,7 +2,7 @@
 
 > **Update this file at the end of every agent session.** It is the live baton passed between agents and days.
 
-- **Last Updated:** 2026-12-25 11:41 IST *(Rebranded to **PakkaLoon** + Custom Geometric Logo!)*
+- **Last Updated:** 2026-12-25 11:57 IST *(Update #2 SUBMITTED — All 5 Sarvam Products + PakkaLoon Repo!)*
 - **Current Phase:** **PapaPay MVP LIVE (`/` Courtroom · `/xray` Trap X-Ray · `/vault` Papa's Vault)**
 - **Overall Stage (Hackathon Rubric):** `building` → `shipped`-ready (record 90s demo video + run `docs/supabase-papapay.sql` + submit Update #2 / Social Posts / Tally Feedback)
 - **Active Next Action:** **Tomorrow (Dec 26):** Add **PWA `manifest.json` + Web Share Target API** (`Amazon / Flipkart Share → PakkaLoon` auto-imports product name, ₹ price & URL straight into Courtroom), add `uncle-speaking.jpg` avatar, record 90s demo video, submit **Update #2**, **Tally Feedback** (+10 pts), and **Social Posts #1 & #2** (+20 pts)!
@@ -30,7 +30,7 @@
 | Category | Earned | Max | Status | Notes |
 |---|---|---|---|---|
 | Progress Stage (`started` 5 / `building` 15 / `shipped` 25) | 5 | 25 | Submitted (`started`) | Update #1 submitted Dec 25 00:50 IST (review starts 8:00 AM IST) |
-| Build with Sarvam (`10 pts × max 3 products`) | 20 | 30 | Submitted (2/3 cap) | `Saaras` + `Sarvam 105B` live in public repo (pending review) |
+| Build with Sarvam (`10 pts × max 3 products`) | 30 | 30 | Submitted (5/3 cap!) | Update #2 submitted Dec 25 11:57 IST: `Saaras`, `Sarvam 105B`, `Document AI`, `Sarvam Prism`, `Bulbul` (pending review) |
 | Build Streak — Day 1 (Dec 25) | 3 | 3 | Pushed | Commit `fac09d8` pushed to public repo on Dec 25 IST (pending review) |
 | Build Streak — Day 2 (Dec 26) | 0 | 3 | Pending | Commit + push on Dec 26 IST |
 | Build Streak — Day 3 (Dec 27) | 0 | 3 | Pending | Commit + push on Dec 27 IST |
@@ -118,3 +118,4 @@ Log real bugs, docs mismatches, SDK rough edges, latency notes, and feature idea
 | 2026-12-25 11:12 | Antigravity | Rebuilt **Courtroom (`PapaPayHome.tsx`)** from chatbot look into an unmistakable **Hands-Free iPhone Voice Call Courtroom**: live caller dialer (`Start Voice Court` green pill, inline `Papa / Mummy / Uncle ji` switcher, `Trap X-Ray` & `Papa's Vault` cards), automatic mic unlock + **hands-free Web Audio VAD turn-taking** (auto-arms mic after each parent reply, live volume level bars, pause ~1.55s auto-sends to Saaras → Prism → Bulbul, plus **Mute / Unmute**, **Send now**, **Interrupt & speak**, **Type**, and red **End** call controls) | `npm run lint && npx tsc --noEmit && npm run build` PASS (0 errors/warnings) | User tests hands-free live call on `localhost:3000` / Vercel & shares avatar PNGs |
 | 2026-12-25 11:36 | Antigravity | Applied **verified Sarvam AI brand system** (`sarvam.ai/brand`) + wired **5 photorealistic family avatars** (`public/avatars/{dad,mom,uncle}-*.jpg`): `Fraunces` editorial serif (analog to `Season Mix`) + `DM Sans` (analog to `Matter`) + `Geist Mono`; exact swatches (`#293A18`, `#B1205F`, `#FEBF2B`, `#C11317`, `#9E5F0A`); pure `#FFFFFF` canvas + blue-to-orange atmospheric spectrum glows; **Gateway Arch** `PersonaAvatar` that **live-swaps `idle` ↔ `speaking`** portraits during Bulbul playback for Papa & Mummy (Uncle falls back to `uncle-idle.jpg` until `uncle-speaking.jpg` is uploaded tomorrow) | `npm run lint && npx tsc --noEmit && npm run build` PASS (0 errors/warnings) | Tomorrow: add `uncle-speaking.jpg` (plus optional happy/angry variants), record 90s demo video, submit Update #2 / Social Posts / Tally Feedback |
 | 2026-12-25 11:41 | Antigravity | Rebranded all user-facing strings **PapaPay → `PakkaLoon`** (*"Ask Before You Pay"*) + created custom monochrome geometric SVG logomark **`PakkaLoonLogo.tsx`** (*The Questioning Gateway* — 4 interlocking mandala petal loops + center diamond `?` dot) & matching favicon **`src/app/icon.svg`** | `npm run lint && npx tsc --noEmit && npm run build` PASS (0 errors/warnings; 21/21 pages incl. `/icon.svg`) | Push to `origin/main` (auto-deploys Vercel) |
+| 2026-12-25 11:57 | Antigravity | User confirmed **Leaderboard Update #2 submitted** (`PakkaLoon`, `https://github.com/riturajthakur1/pakkaloon`, `https://hisaabguard.vercel.app`, all 5 Sarvam products). Previously live at **#19** on board | GitHub repo renamed + README/package.json updated (`2d44325`) | Tomorrow (Dec 26): PWA `manifest.json` + Web Share Target (`Amazon/Flipkart → PakkaLoon`), `uncle-speaking.jpg`, 90s demo video, Tally feedback (+10), Social Posts #1 & #2 (+20) |

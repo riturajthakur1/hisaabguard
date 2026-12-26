@@ -46,6 +46,7 @@ flowchart LR
 4. **Trap X-Ray (`/xray`):** Exposes **CCPA 2023 Dark Patterns** (*drip pricing*, *basket sneaking*, *false urgency*) and **Indian "No-Cost EMI" 18% GST on bank interest + processing fee + forfeited cash discount**, drafts a **National Consumer Helpline (1915)** complaint, and hands off full audit context straight into the live call.
 5. **Papa's Vault & Custom Savings Goals (`/vault`):** Create, edit, and delete your own **Savings Goals** (`PATCH` / `DELETE /api/goals`), with blocked impulse buys automatically filling your top **`Auto-fills`** goal + shareable **Roast Cards** (`navigator.share`).
 6. **PWA + Android Web Share Target (`/share`):** Install **PakkaLu** to your phone home screen (`manifest.webmanifest`) and share products directly from Amazon/Flipkart into the courtroom.
+7. **iPhone Back-Tap Shortcut (`/iphone` + `POST /api/shortcut-roast`):** Double-tap the back of your iPhone while staring at **Blinkit, Zepto, Swiggy, Amazon, or GPay** checkout — runs `Document AI` → `105B` → `Prism` → `Bulbul v4 Flash` and returns raw `audio/mpeg` so **Papa / Mummy / Uncle ji speaks aloud right over the app** without switching screens!
 
 ---
 

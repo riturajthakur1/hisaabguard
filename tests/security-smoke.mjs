@@ -192,3 +192,14 @@ test("PapaPay API3: xray EMI rejects extra keys and negative price", async () =>
   });
   assert.equal(res.status, 400);
 });
+
+test("PakkaLu API8: shortcut-roast rejects spoofed raw binary bytes before calling Document AI", async () => {
+  const res = await fetch(`${BASE}/api/shortcut-roast?persona=strict_dad&language=hi-IN`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: new TextEncoder().encode("MZ-fake-non-image-payload"),
+  });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.equal(body.code, "UNSUPPORTED_FILE_TYPE");
+});

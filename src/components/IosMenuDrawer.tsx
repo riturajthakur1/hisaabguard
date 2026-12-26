@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { Gavel, Link2, Lock, ScanSearch, Sparkles, X } from "lucide-react";
+import { Gavel, Link2, Lock, ScanSearch, Smartphone, Sparkles, X } from "lucide-react";
 import PakkaLoonLogo from "./PakkaLoonLogo";
 
-export type NavTab = "courtroom" | "xray" | "share" | "vault";
+export type NavTab = "courtroom" | "xray" | "share" | "iphone" | "vault";
 
 interface IosMenuDrawerProps {
   open: boolean;
@@ -40,6 +40,13 @@ const ITEMS: Array<{
     label: "Share Link",
     subtitle: "Import Amazon / Flipkart product into call",
     icon: Link2,
+  },
+  {
+    id: "iphone",
+    href: "/iphone",
+    label: "iPhone Back-Tap",
+    subtitle: "Papa speaks right over Blinkit / Swiggy",
+    icon: Smartphone,
   },
   {
     id: "vault",

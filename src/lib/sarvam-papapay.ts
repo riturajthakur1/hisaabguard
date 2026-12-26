@@ -510,7 +510,7 @@ const darkPatternSchema = z.object({
     .array(
       z.object({
         type: z.enum(DARK_PATTERN_TYPES).catch("drip_pricing"),
-        label: z.string().trim().min(1).max(80),
+        label: z.string().trim().min(1).max(80).catch("Checkout Charge"),
         amountInr: z
           .preprocess((v) => {
             const n = typeof v === "string" ? Number(v.replace(/[₹,\s]/g, "")) : v;
@@ -564,27 +564,60 @@ export async function auditDarkPatternsWith105B(ocrMarkdown: string): Promise<{
   const client = getClient();
   const clipped = ocrMarkdown.trim().slice(0, LIMITS.maxOcrTextChars);
 
-  let response: SarvamAI.CreateChatCompletionV2Response;
+  let content = "";
+  let finishReason = "unknown";
+
   try {
-    response = await client.chat.completionsV2(
+    // Primary: sarvam-105b-conversations (reasoning OFF) — fast & never exhausts max_tokens on thinking.
+    const fastResponse = await client.chat.completions(
       {
-        model: SARVAM_MODELS.chat,
+        model: "sarvam-105b-conversations",
         messages: [
           { role: "system", content: XRAY_SYSTEM_PROMPT },
           { role: "user", content: `<checkout_ocr>\n${clipped}\n</checkout_ocr>` },
         ],
         temperature: 0.1,
-        reasoning_effort: "low",
-        max_tokens: 1800,
+        max_tokens: 1000,
       },
-      { timeoutInSeconds: 25, maxRetries: 1 },
+      { timeoutInSeconds: 20, maxRetries: 1 },
     );
+    content = fastResponse.choices?.[0]?.message?.content ?? "";
+    finishReason = String(fastResponse.choices?.[0]?.finish_reason ?? "unknown");
   } catch (error) {
-    throw mapError(error, "Sarvam 105B Dark Pattern Audit");
+    console.warn(
+      "[auditDarkPatternsWith105B] conversations call failed, falling back to completionsV2:",
+      error instanceof Error ? error.message : "unknown",
+    );
   }
 
-  const content = response.choices?.[0]?.message?.content ?? "";
+  // Fallback: sarvam-105b completionsV2 with generous token budget in case reasoning consumes tokens.
   if (!content.trim()) {
+    try {
+      const response = await client.chat.completionsV2(
+        {
+          model: SARVAM_MODELS.chat,
+          messages: [
+            { role: "system", content: XRAY_SYSTEM_PROMPT },
+            { role: "user", content: `<checkout_ocr>\n${clipped}\n</checkout_ocr>` },
+          ],
+          temperature: 0.1,
+          reasoning_effort: "low",
+          max_tokens: 2400,
+        },
+        { timeoutInSeconds: 25, maxRetries: 1 },
+      );
+      content = response.choices?.[0]?.message?.content ?? "";
+      finishReason = String(response.choices?.[0]?.finish_reason ?? "unknown");
+    } catch (error) {
+      throw mapError(error, "Sarvam 105B Dark Pattern Audit");
+    }
+  }
+
+  if (!content.trim()) {
+    console.error("[auditDarkPatternsWith105B] empty content", {
+      ocrLen: clipped.length,
+      finishReason,
+    });
     throw new SarvamServiceError(
       502,
       "SARVAM_PARSE_FAILED",

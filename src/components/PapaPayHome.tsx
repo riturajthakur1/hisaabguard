@@ -104,6 +104,7 @@ export default function PapaPayHome() {
   const [showTyping, setShowTyping] = useState(false);
   const [excuseText, setExcuseText] = useState("");
   const [handoffLoading, setHandoffLoading] = useState(() => {
+    if (searchParams.get("resume") === "latest") return true;
     if (searchParams.get("xrayId")) return true;
     const qItem = searchParams.get("item");
     const qAmount = Number(searchParams.get("amount") ?? "0");
@@ -581,17 +582,57 @@ export default function PapaPayHome() {
     };
   }, []);
 
-  // Auto-launch straight into the courtroom when arriving from Trap X-Ray (?xrayId= or legacy ?item=&amount=)
+  // Auto-launch straight into the courtroom when arriving from iPhone Shortcut (?resume=latest),
+  // Trap X-Ray (?xrayId=), or legacy ?item=&amount=
   useEffect(() => {
     if (autoLaunchedXrayRef.current) return;
 
+    const qResume = searchParams.get("resume") === "latest";
     const qXrayId = searchParams.get("xrayId")?.trim() || null;
     const qItem = searchParams.get("item");
     const qAmount = Number(searchParams.get("amount") ?? "0");
     const hasLegacy = Boolean(qItem && Number.isFinite(qAmount) && qAmount > 0);
-    if (!qXrayId && !hasLegacy) return;
+    if (!qResume && !qXrayId && !hasLegacy) return;
 
     autoLaunchedXrayRef.current = true;
+
+    if (qResume) {
+      let cancelled = false;
+      async function resumeLatest() {
+        try {
+          const res = await fetch("/api/courtroom?latest=1", { cache: "no-store" });
+          const data: unknown = await res.json().catch(() => null);
+          const latest = (data as { latestSession?: CourtroomSession | null } | null)
+            ?.latestSession;
+          if (!res.ok || !latest) {
+            if (!cancelled) {
+              setError(
+                "No recent Back-Tap call found. Re-copy your Block 2 URL from /iphone so your Shortcut syncs with this browser.",
+              );
+            }
+            return;
+          }
+          if (!cancelled) {
+            const lastPrism =
+              [...latest.turns].reverse().find((t) => t.prism)?.prism ?? null;
+            setPersona(latest.persona);
+            setLanguage(latest.language);
+            setSession(latest);
+            if (lastPrism) setLatestPrism(lastPrism);
+          }
+        } catch {
+          if (!cancelled) {
+            setError("Network error while resuming your Back-Tap conversation.");
+          }
+        } finally {
+          if (!cancelled) setHandoffLoading(false);
+        }
+      }
+      void resumeLatest();
+      return () => {
+        cancelled = true;
+      };
+    }
     const qPersona = searchParams.get("persona");
     const resolvedPersona: ParentPersona =
       qPersona && (PARENT_PERSONAS as readonly string[]).includes(qPersona)

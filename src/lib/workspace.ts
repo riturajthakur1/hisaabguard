@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { LIMITS, WORKSPACE_COOKIE } from "./constants";
 
@@ -47,6 +48,44 @@ export function withWorkspaceCookie<T>(
     });
   }
   return response;
+}
+
+function getWorkspaceSigningSecret(): string {
+  return (
+    process.env.WORKSPACE_SIGNING_SECRET ||
+    process.env.SARVAM_API_KEY ||
+    "pakkalu-local-dev-signing-key"
+  );
+}
+
+/**
+ * Signed opaque token so an external client without browser cookies (e.g. iPhone
+ * Apple Shortcuts) can write strictly into the user's OWN workspace — never
+ * accepting raw unsigned workspace IDs (OWASP API1 / BOLA).
+ */
+export function signWorkspaceToken(workspaceId: string): string {
+  const sig = createHmac("sha256", getWorkspaceSigningSecret())
+    .update(`ws:${workspaceId}`)
+    .digest("base64url");
+  return `${workspaceId}.${sig}`;
+}
+
+export function verifyWorkspaceToken(token: string | null | undefined): string | null {
+  if (!token) return null;
+  const dot = token.indexOf(".");
+  if (dot <= 0) return null;
+  const workspaceId = token.slice(0, dot);
+  const providedSig = token.slice(dot + 1);
+  if (!UUID_RE.test(workspaceId) || !providedSig) return null;
+
+  const expectedSig = createHmac("sha256", getWorkspaceSigningSecret())
+    .update(`ws:${workspaceId}`)
+    .digest("base64url");
+
+  const a = Buffer.from(providedSig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length) return null;
+  return timingSafeEqual(a, b) ? workspaceId : null;
 }
 
 /** Clean JSON error helper: attaches workspace cookie + no-store cache header. */

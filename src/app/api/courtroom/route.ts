@@ -77,9 +77,19 @@ export async function GET(request: NextRequest) {
     const approvedCount = sessions.filter((s) => s.verdict === "approved").length;
     const rejectedCount = sessions.filter((s) => s.verdict === "rejected").length;
 
+    const wantLatest = request.nextUrl.searchParams.get("latest") === "1";
+    const latestActive = wantLatest
+      ? (sessions.find(
+          (s) =>
+            s.verdict === "active" &&
+            Date.now() - new Date(s.updatedAt).getTime() < 30 * 60 * 1000,
+        ) ?? null)
+      : null;
+
     const response = NextResponse.json(
       {
         sessions,
+        ...(wantLatest ? { latestSession: latestActive } : {}),
         totalSavedInr,
         approvedCount,
         rejectedCount,

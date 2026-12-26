@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -33,6 +33,21 @@ export default function IphoneShortcutPage() {
   const [persona, setPersona] = useState<ParentPersona>("strict_dad");
   const [language, setLanguage] = useState<PapaPayLanguage>("hi-IN");
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedResumeUrl, setCopiedResumeUrl] = useState(false);
+  const [wsToken, setWsToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/shortcut-roast", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { wsToken?: string } | null) => {
+        if (active && data?.wsToken) setWsToken(data.wsToken);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // In-page live tester (lets user verify their Blinkit/Swiggy screenshot immediately)
   const [testing, setTesting] = useState(false);
@@ -45,12 +60,21 @@ export default function IphoneShortcutPage() {
     courtroomUrl: string;
   } | null>(null);
 
-  const endpointUrl = `${PROD_ORIGIN}/api/shortcut-roast?persona=${persona}&language=${language}`;
+  const endpointUrl = wsToken
+    ? `${PROD_ORIGIN}/api/shortcut-roast?persona=${persona}&language=${language}&wsToken=${encodeURIComponent(wsToken)}`
+    : `${PROD_ORIGIN}/api/shortcut-roast?persona=${persona}&language=${language}`;
+  const resumeUrl = `${PROD_ORIGIN}/?resume=latest&persona=${persona}&language=${language}`;
 
   async function copyEndpoint() {
     await navigator.clipboard.writeText(endpointUrl).catch(() => undefined);
     setCopiedUrl(true);
     setTimeout(() => setCopiedUrl(false), 2500);
+  }
+
+  async function copyResumeUrl() {
+    await navigator.clipboard.writeText(resumeUrl).catch(() => undefined);
+    setCopiedResumeUrl(true);
+    setTimeout(() => setCopiedResumeUrl(false), 2500);
   }
 
   async function handleTestUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -231,14 +255,36 @@ export default function IphoneShortcutPage() {
               </p>
             </li>
             <li className="rounded-2xl bg-paper p-3 ring-1 ring-line/60">
-              <strong className="text-ink">Block 4 (Optional, to talk back) — Open URLs</strong>
+              <strong className="text-ink">Block 4 (Connected Reply!) — URL + Open URLs</strong>
               <p className="mt-0.5 text-[11px]">
-                iOS <code>Play Sound</code> is one-way — it stops after{" "}
-                {PERSONA_META[persona].shortLabel} finishes speaking. Add{" "}
-                <code>Open URLs</code> with{" "}
-                <code>{`${PROD_ORIGIN}/?persona=${persona}&language=${language}`}</code>{" "}
-                to jump straight into the live voice courtroom and reply back.
+                Add a <code>URL</code> action with the plain link below, then add{" "}
+                <code>Open URLs</code> pointing to that <code>URL</code> variable. Because
+                Block 2 includes your private vault token, Safari opens the{" "}
+                <strong>exact same conversation</strong> where{" "}
+                {PERSONA_META[persona].shortLabel} just reacted to your screenshot!
               </p>
+              <div className="mt-2 flex items-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-1.5">
+                <code className="min-w-0 flex-1 truncate font-mono text-[10px] text-ink-soft">
+                  {resumeUrl}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => void copyResumeUrl()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-[10px] font-semibold text-white transition active:scale-95"
+                >
+                  {copiedResumeUrl ? (
+                    <>
+                      <Check className="size-3" aria-hidden="true" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-3" aria-hidden="true" />
+                      Copy URL
+                    </>
+                  )}
+                </button>
+              </div>
             </li>
           </ol>
 

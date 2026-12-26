@@ -5,11 +5,14 @@ import { LIMITS, RECEIPT_RATE_LIMIT } from "@/lib/constants";
 import {
   findXrayByHash,
   listCourtroomSessions,
+  saveCourtroomSession,
   saveXrayAudit,
 } from "@/lib/papapay-db";
 import {
   PAPAPAY_LANGUAGES,
   PARENT_PERSONAS,
+  type CourtroomSession,
+  type CourtroomTurn,
   type PapaPayLanguage,
   type XrayAudit,
 } from "@/lib/papapay-types";
@@ -24,7 +27,14 @@ import {
   synthesizeParentVoice,
 } from "@/lib/sarvam-papapay";
 import { checkReceiptParseJob, startReceiptParseJob } from "@/lib/sarvam-phase2";
-import { jsonError, resolveWorkspace, withWorkspaceCookie } from "@/lib/workspace";
+import {
+  jsonError,
+  resolveWorkspace,
+  signWorkspaceToken,
+  verifyWorkspaceToken,
+  withWorkspaceCookie,
+  type WorkspaceContext,
+} from "@/lib/workspace";
 
 export const maxDuration = 60;
 
@@ -60,17 +70,36 @@ function buildEvidenceTrapContext(audit: XrayAudit): string | undefined {
 }
 
 /**
+ * GET /api/shortcut-roast
+ * Returns a signed, workspace-scoped token for the caller's own browser vault so
+ * their iPhone Apple Shortcut saves screenshots & Turn 0 directly into this SAME
+ * conversation (enabling seamless ?resume=latest handoff in Safari).
+ */
+export async function GET(request: NextRequest) {
+  const workspace = resolveWorkspace(request);
+  const wsToken = signWorkspaceToken(workspace.workspaceId);
+  const response = NextResponse.json(
+    { wsToken },
+    { status: 200, headers: { "Cache-Control": "no-store" } },
+  );
+  return withWorkspaceCookie(response, workspace);
+}
+
+/**
  * POST /api/shortcut-roast
  * Built specifically for iPhone Back-Tap / Action Button Apple Shortcuts:
  *  - Accepts either raw binary image body (Apple Shortcut Request Body: File)
  *    OR multipart/form-data (`file` field).
  *  - Runs Document AI (SHA-256 cached) -> 105B Dark-Pattern Audit -> Sarvam Prism
  *    -> 105B Conversations (fair pause-first + family memory) -> Bulbul v4 Flash MP3.
- *  - Default `format=audio` returns raw `audio/mpeg` bytes so Apple Shortcuts'
- *    `Play Sound` speaks Papa/Mummy/Uncle aloud RIGHT OVER Blinkit / Swiggy / Amazon!
+ *  - Saves a real active CourtroomSession in the user's workspace (via signed `wsToken`
+ *    or cookie) so opening `/?resume=latest` continues the EXACT conversation seamlessly!
  */
 export async function POST(request: NextRequest) {
-  const workspace = resolveWorkspace(request);
+  const linkedWorkspaceId = verifyWorkspaceToken(request.nextUrl.searchParams.get("wsToken"));
+  const workspace: WorkspaceContext = linkedWorkspaceId
+    ? { workspaceId: linkedWorkspaceId, isNew: false }
+    : resolveWorkspace(request);
 
   const limit = checkRateLimit({
     key: rateLimitKey("shortcut-roast", request),
@@ -267,12 +296,44 @@ export async function POST(request: NextRequest) {
       intensity: Boolean(trapContext) || prism.pImpulse >= 0.72 ? "angry" : "normal",
     });
 
-    const courtroomUrl = `${request.nextUrl.origin}/?xrayId=${encodeURIComponent(audit.id)}&persona=${encodeURIComponent(q.persona)}&language=${encodeURIComponent(q.language)}`;
+    // Save the active CourtroomSession with Turn 0 so Safari `/?resume=latest` continues
+    // the EXACT conversation right where Papa just left off over Blinkit!
+    const nowIso = new Date().toISOString();
+    const openingTurn: CourtroomTurn = {
+      turnNumber: 0,
+      role: "parent",
+      text: replyText,
+      source: "system",
+      speaker,
+      prism,
+      createdAt: nowIso,
+    };
+    const session: CourtroomSession = {
+      id: crypto.randomUUID(),
+      itemName: audit.title,
+      amountInr: audit.trueTotalInr,
+      category: "Shopping",
+      persona: q.persona,
+      language: q.language,
+      trapContext: trapContext ?? null,
+      turns: [openingTurn],
+      approvalPct: prism.approvalPct,
+      pImpulse: prism.pImpulse,
+      verdict: "active",
+      amountSavedInr: 0,
+      roastQuote: replyText,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    await saveCourtroomSession(workspace.workspaceId, session);
+
+    const courtroomUrl = `${request.nextUrl.origin}/?resume=latest&persona=${encodeURIComponent(q.persona)}&language=${encodeURIComponent(q.language)}`;
 
     if (q.format === "json") {
       const response = NextResponse.json(
         {
           audit,
+          sessionId: session.id,
           replyText,
           audioBase64,
           speaker,
@@ -294,6 +355,7 @@ export async function POST(request: NextRequest) {
         "Content-Disposition": 'inline; filename="pakkalu-voice.mp3"',
         "Cache-Control": "no-store",
         "X-PakkaLu-Audit-Id": audit.id,
+        "X-PakkaLu-Session-Id": session.id,
         "X-PakkaLu-Cached": cached ? "true" : "false",
         "X-PakkaLu-Reply": encodeURIComponent(replyText.slice(0, 240)),
         "X-PakkaLu-Url": courtroomUrl,

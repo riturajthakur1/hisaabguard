@@ -550,8 +550,20 @@ Return ONLY a single JSON object (no markdown, no code fences) with these exact 
   "complaintDraft": "Short polite complaint ready for National Consumer Helpline (1915) / grievance email citing exact fees, or null if clean"
 }
 Rules:
-- Catch Indian checkout leakage: platform fee, handling fee, small-cart fee, packaging charge, rain/surge fee, pre-ticked pass/donation (basket sneaking), countdown timers (false urgency), 'No-Cost EMI' 18% GST/processing fees.
-- Never invent fees that aren't in the OCR text.`;
+- Read "stickerPriceInr" strictly as the printed Items Total / Subtotal (after product discounts, before extra charges).
+- Read "trueTotalInr" strictly as the printed Grand Total / To Pay / Final Amount actually payable.
+- NEVER flag "FREE", "₹0", crossed-out/waived fees, MRP, Subtotal, Items total, Discount, Savings, or Grand total as dark patterns.
+- Only include REAL extra charges or dark patterns literally written in the OCR text (platform fee, handling fee, small-cart fee, packaging charge, rain/surge fee, pre-ticked pass/donation, explicit countdown timer, or 'No-Cost EMI' 18% GST/processing fee).
+- If the screenshot is a clean cart or product page with NO real extra fees or dark patterns clearly written in OCR, return "darkPatterns": [] and set "stickerPriceInr" equal to "trueTotalInr".
+- Never invent fees, timers, or EMI charges that aren't literally in the OCR text.`;
+
+const GENERIC_NON_TRAP_LABEL_RE =
+  /^(grand\s*total|bill\s*total|items?\s*total|sub\s*-?\s*total|to\s*pay|total(\s*amount|\s*payable)?|mrp|discount|savings?|you\s*save|free|net\s*amount)$/i;
+const RUPEE_FEE_PATTERN_TYPES = new Set<DarkPatternFlag["type"]>([
+  "drip_pricing",
+  "basket_sneaking",
+  "hidden_gst_interest",
+]);
 
 export async function auditDarkPatternsWith105B(ocrMarkdown: string): Promise<{
   title: string;
@@ -646,18 +658,34 @@ export async function auditDarkPatternsWith105B(ocrMarkdown: string): Promise<{
   }
 
   const d = validated.data;
-  const patternSum = d.darkPatterns.reduce((sum, p) => sum + p.amountInr, 0);
-  const diffExtra = Math.max(0, d.trueTotalInr - d.stickerPriceInr);
-  const hiddenExtraInr = Math.round(Math.max(patternSum, diffExtra) * 100) / 100;
-  const trueTotalInr = Math.max(d.trueTotalInr, d.stickerPriceInr + hiddenExtraInr);
+  // Deterministic accuracy guard: strip generic bill lines & ₹0/FREE rupee-fee entries.
+  const cleanedPatterns = d.darkPatterns.filter((p) => {
+    const label = p.label.trim();
+    if (GENERIC_NON_TRAP_LABEL_RE.test(label)) return false;
+    if (/\b(free|waived)\b/i.test(p.evidence) && p.amountInr <= 0) return false;
+    if (RUPEE_FEE_PATTERN_TYPES.has(p.type) && p.amountInr <= 0) return false;
+    return true;
+  });
+
+  const stickerPriceInr = Math.round(d.stickerPriceInr * 100) / 100;
+  const printedTotalInr = Math.round(d.trueTotalInr * 100) / 100;
+  const patternSum = Math.round(cleanedPatterns.reduce((sum, p) => sum + p.amountInr, 0) * 100) / 100;
+  const diffExtra = Math.round(Math.max(0, printedTotalInr - stickerPriceInr) * 100) / 100;
+
+  // Never let a summed fee list inflate a real printed Grand Total above what the screen actually shows.
+  const hiddenExtraInr = diffExtra > 0 ? diffExtra : printedTotalInr <= stickerPriceInr ? 0 : patternSum;
+  const trueTotalInr =
+    printedTotalInr >= stickerPriceInr
+      ? printedTotalInr
+      : Math.round((stickerPriceInr + hiddenExtraInr) * 100) / 100;
 
   return {
     title: d.title,
-    stickerPriceInr: Math.round(d.stickerPriceInr * 100) / 100,
+    stickerPriceInr,
     hiddenExtraInr,
-    trueTotalInr: Math.round(trueTotalInr * 100) / 100,
-    darkPatterns: d.darkPatterns,
-    complaintDraft: d.complaintDraft ?? null,
+    trueTotalInr,
+    darkPatterns: cleanedPatterns,
+    complaintDraft: cleanedPatterns.length > 0 ? (d.complaintDraft ?? null) : null,
   };
 }
 

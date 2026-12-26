@@ -37,6 +37,7 @@ export default function IphoneShortcutPage() {
   // In-page live tester (lets user verify their Blinkit/Swiggy screenshot immediately)
   const [testing, setTesting] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
+  const [audioFinished, setAudioFinished] = useState(false);
   const [testResult, setTestResult] = useState<{
     audit: XrayAudit;
     replyText: string;
@@ -62,6 +63,7 @@ export default function IphoneShortcutPage() {
     }
     setTestError(null);
     setTestResult(null);
+    setAudioFinished(false);
     setTesting(true);
     try {
       const form = new FormData();
@@ -228,6 +230,16 @@ export default function IphoneShortcutPage() {
                 <code>Contents of URL</code>!).
               </p>
             </li>
+            <li className="rounded-2xl bg-paper p-3 ring-1 ring-line/60">
+              <strong className="text-ink">Block 4 (Optional, to talk back) — Open URLs</strong>
+              <p className="mt-0.5 text-[11px]">
+                iOS <code>Play Sound</code> is one-way — it stops after{" "}
+                {PERSONA_META[persona].shortLabel} finishes speaking. Add{" "}
+                <code>Open URLs</code> with{" "}
+                <code>{`${PROD_ORIGIN}/?persona=${persona}&language=${language}`}</code>{" "}
+                to jump straight into the live voice courtroom and reply back.
+              </p>
+            </li>
           </ol>
 
           <div className="rounded-2xl bg-[#EDF4E6] p-3 text-[11.5px] text-sarvam-forest">
@@ -277,12 +289,58 @@ export default function IphoneShortcutPage() {
 
           {testResult && (
             <div className="pp-fade-up space-y-2.5 rounded-2xl bg-surface p-3.5 ring-1 ring-line">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-ink">{testResult.audit.title}</span>
-                <span className="font-mono font-bold text-ink">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="truncate font-semibold text-ink">{testResult.audit.title}</span>
+                <span className="shrink-0 font-mono font-bold text-ink">
                   {formatInr(testResult.audit.trueTotalInr)}
                 </span>
               </div>
+
+              {/* Exact extracted numbers for transparency */}
+              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-paper p-2 text-center ring-1 ring-line/60">
+                <div>
+                  <p className="text-[10px] text-ink-soft">Sticker</p>
+                  <p className="font-mono text-xs font-semibold text-ink">
+                    {formatInr(testResult.audit.stickerPriceInr)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-ink-soft">Extra</p>
+                  <p className="font-mono text-xs font-semibold text-ink">
+                    {testResult.audit.hiddenExtraInr > 0
+                      ? `+${formatInr(testResult.audit.hiddenExtraInr)}`
+                      : "₹0"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-ink-soft">To Pay</p>
+                  <p className="font-mono text-xs font-semibold text-ink">
+                    {formatInr(testResult.audit.trueTotalInr)}
+                  </p>
+                </div>
+              </div>
+
+              {testResult.audit.darkPatterns.length > 0 ? (
+                <ul className="space-y-1 rounded-xl bg-paper p-2.5 text-[11px] ring-1 ring-line/60">
+                  {testResult.audit.darkPatterns.map((dp, i) => (
+                    <li key={`${dp.type}-${i}`} className="flex items-start justify-between gap-2">
+                      <span className="text-ink-soft">
+                        <strong className="text-ink">{dp.label}</strong> — {dp.evidence}
+                      </span>
+                      {dp.amountInr > 0 && (
+                        <span className="shrink-0 font-mono font-semibold text-ink">
+                          +{formatInr(dp.amountInr)}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-xl bg-paper px-2.5 py-2 text-[11px] text-ink-soft ring-1 ring-line/60">
+                  No hidden fees or dark patterns spotted on this screenshot.
+                </p>
+              )}
+
               <p className="text-xs leading-relaxed text-ink">
                 &ldquo;{testResult.replyText}&rdquo;
               </p>
@@ -291,15 +349,20 @@ export default function IphoneShortcutPage() {
                 <audio
                   controls
                   autoPlay
+                  onEnded={() => setAudioFinished(true)}
                   className="h-8 w-full"
                   src={`data:audio/mpeg;base64,${testResult.audioBase64}`}
                 />
               </div>
               <Link
                 href={`/?xrayId=${encodeURIComponent(testResult.audit.id)}&persona=${persona}&language=${language}`}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-sarvam-forest px-4 py-2 text-xs font-semibold text-white"
+                className={`inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-sarvam-forest px-4 py-2.5 text-xs font-semibold text-white transition ${
+                  audioFinished ? "ring-2 ring-sarvam-forest/40 ring-offset-2" : ""
+                }`}
               >
-                Continue Live Call with {PERSONA_META[persona].shortLabel}
+                {audioFinished
+                  ? `Your Turn — Reply Live to ${PERSONA_META[persona].shortLabel}`
+                  : `Continue Live Call with ${PERSONA_META[persona].shortLabel}`}
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             </div>

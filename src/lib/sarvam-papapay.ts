@@ -191,31 +191,31 @@ export async function evaluateCourtroomWithPrism(input: {
           is_impulse: {
             type: "noul",
             instructions:
-              "Is this purchase an impulsive/discretionary want rather than a practical utility, study, work, health, or daily-need item?",
+              "Is this purchase an impulsive/discretionary want (like junk food, snacks, fashion, gadgets, FOMO upgrades) rather than a genuine necessity (whole-food groceries like rice/atta/dal/milk/vegetables/fruits/eggs/oil, medicine, daily essentials, or study/work utility)?",
             criteria: {
-              true: "Non-essential want, craving, luxury upgrade, FOMO purchase, or verified fee trap.",
-              false: "Practical utility/work/study/tech accessory (e.g. pen drive, cable, book, charger), essential medicine, required grocery, or justified replacement.",
+              true: "Non-essential want, junk food/craving (chips, pizza, burger, cake, chocolate, cold drink, dessert), luxury upgrade, fashion/decor, FOMO purchase, or verified fee trap.",
+              false: "Whole-food staple/grocery (rice, atta, dal, milk, curd, eggs, vegetables, fruits, cooking oil, salt, spices), medicine/pharmacy, baby/hygiene essential, or practical work/study item (book, pen drive, charger, stationery).",
             },
           },
           excuse_quality: {
             type: "score",
             instructions:
-              "Evaluate the strength and honesty of the user's justification for buying this item right now.",
+              "Evaluate whether this purchase reflects a genuine daily need or a weak impulse want.",
             criteria: [
-              "very_weak — classic emotional excuse, FOMO, or ignoring verified extra fees",
+              "very_weak — classic impulse craving, junk food, FOMO, or ignoring verified extra fees",
               "weak — vague want without proving real need or budget plan",
-              "reasonable — practical utility item or partially justified need",
-              "genuine_need — clear necessity (broken item, college/work deadline, health, planned staple)",
+              "reasonable — small everyday convenience or practical utility item",
+              "genuine_need — clear necessity: whole-food staple (rice, dal, atta, milk, veggies), medicine, hygiene essential, or broken work/study tool",
             ],
           },
           verdict: {
             type: "choice",
             instructions:
-              "As a fair, practical Indian parent creating a thoughtful pause before spending, should you approve, ask a clarifying question, or reject this purchase? On Turn 0 (before the user explains), prefer interrogate_more for everyday/utility items rather than auto-rejecting.",
+              "As a fair, practical Indian parent, should you immediately approve a genuine necessity/small essential, ask a calm question for unclear items, or reject an impulse trap? If the item is a whole-food staple (rice, atta, dal, milk, vegetables, eggs), medicine, or basic daily essential with NO verified fee trap, return approve EVEN ON TURN 0 so you never shout at someone buying groceries.",
             criteria: {
-              reject: "Clearly impulsive want with weak excuses after the user has been asked, or a verified predatory fee trap.",
-              interrogate_more: "Turn 0 opening check or unclear need — ask a calm, realistic question about real need, timing, or whether an existing item still works.",
-              approve: "Practical utility item, fairly priced, no trap, and honestly justified for work/study/health/daily life.",
+              reject: "Clearly impulsive want or junk-food splurge with weak excuses after being asked, or a verified predatory fee trap.",
+              interrogate_more: "Discretionary/unclear item or mid/high-price purchase where a calm pause question helps check real need or timing.",
+              approve: "Whole-food grocery/staple (rice, dal, atta, milk, veggies, fruits), medicine, basic daily essential, or honestly justified practical utility with no fee trap.",
             },
           },
         },
@@ -269,6 +269,26 @@ export async function evaluateCourtroomWithPrism(input: {
     },
     latencyMs,
   };
+}
+
+/**
+ * Segregates genuine necessities & low-risk small essentials (whole-food staples
+ * like rice/atta/dal/milk/veggies, medicine, daily essentials) from impulse buys
+ * so Papa/Mummy/Uncle immediately agree calmly in 1 turn — never shouting or
+ * forcing 5 replies for no reason!
+ */
+export function shouldFastApproveNecessity(input: {
+  prism: PrismTurnScore;
+  trapContext?: string | null;
+  amountInr: number;
+}): boolean {
+  const hasVerifiedTrap = Boolean(input.trapContext && input.trapContext.trim().length > 0);
+  if (hasVerifiedTrap) return false;
+  return (
+    (input.prism.recommendedVerdict === "approve" && input.prism.pImpulse <= 0.35) ||
+    (input.prism.pImpulse <= 0.22 && input.prism.excuseQualityScore >= 1.6) ||
+    (input.amountInr > 0 && input.amountInr <= 150 && input.prism.pImpulse <= 0.38)
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -347,7 +367,9 @@ export async function generateParentReply(input: {
         ? "Start the conversation naturally reacting to this item and the verified details below — point out the exact sticker vs true total ₹ and the exact verified extra charge plainly, then ask if it is still worth it right now."
         : "Start with a calm, realistic pause — NOT a rejection. Acknowledge the item and ₹ price naturally, and ask one grounded question about whether they actually need it right now, whether something they already own still works, or if it can wait a day."
       : input.stage === "final_approve"
-        ? "Their reasoning holds up fairly. Approve it calmly and briefly in your own natural voice — no lecturing."
+        ? isTurnZero
+          ? "This is a genuine necessity or small everyday essential (like whole-food groceries, rice, milk, dal, vegetables, or medicine). Agree warmly and calmly in ONE short sentence — NO shouting, NO taunting, NO lecturing, and NO mention of savings goals."
+          : "Their reasoning holds up fairly. Approve it calmly and briefly in your own natural voice — no lecturing."
         : input.stage === "final_reject"
           ? "Deliver a calm, firm final NO in your own voice. Explain plainly why skipping it makes sense and mention that this money stays saved toward their goal."
           : hasVerifiedTrap

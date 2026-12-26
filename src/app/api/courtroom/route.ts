@@ -17,6 +17,7 @@ import {
   evaluateCourtroomWithPrism,
   generateParentReply,
   getOpenCourtGreeting,
+  shouldFastApproveNecessity,
   synthesizeParentVoice,
 } from "@/lib/sarvam-papapay";
 import { jsonError, resolveWorkspace, withWorkspaceCookie } from "@/lib/workspace";
@@ -173,6 +174,7 @@ export async function POST(request: NextRequest) {
 
     let prism;
     let openingText: string;
+    let fastApproved = false;
 
     if (isOpenCourt) {
       // 1-Tap Open Court: Papa picks up immediately in anger, zero form required!
@@ -197,6 +199,12 @@ export async function POST(request: NextRequest) {
         turnNumber: 0,
       });
 
+      fastApproved = shouldFastApproveNecessity({
+        prism,
+        trapContext: resolvedTrapContext,
+        amountInr: resolvedAmount,
+      });
+
       const [goals, pastSessions] = await Promise.all([
         listGoals(workspace.workspaceId).catch(() => []),
         listCourtroomSessions(workspace.workspaceId).catch(() => []),
@@ -213,15 +221,17 @@ export async function POST(request: NextRequest) {
         itemName: resolvedItem,
         amountInr: resolvedAmount,
         trapContext: resolvedTrapContext,
-        familyMemory: {
-          goalName: topGoal?.name ?? null,
-          goalSavedInr: topGoal?.savedInr ?? 0,
-          goalTargetInr: topGoal?.targetInr ?? 0,
-          recentRejected,
-        },
+        familyMemory: fastApproved
+          ? null
+          : {
+              goalName: topGoal?.name ?? null,
+              goalSavedInr: topGoal?.savedInr ?? 0,
+              goalTargetInr: topGoal?.targetInr ?? 0,
+              recentRejected,
+            },
         turns: [],
         prism,
-        stage: "opening",
+        stage: fastApproved ? "final_approve" : "opening",
       });
     }
 
@@ -229,7 +239,7 @@ export async function POST(request: NextRequest) {
       text: openingText,
       language: input.language,
       persona: input.persona,
-      intensity: isOpenCourt || prism.pImpulse >= 0.65 ? "angry" : "normal",
+      intensity: !fastApproved && (isOpenCourt || prism.pImpulse >= 0.72) ? "angry" : "normal",
     });
 
     const nowIso = new Date().toISOString();
@@ -253,9 +263,9 @@ export async function POST(request: NextRequest) {
       language: input.language,
       trapContext: resolvedTrapContext ?? null,
       turns: [openingTurn],
-      approvalPct: prism.approvalPct,
+      approvalPct: fastApproved ? Math.max(prism.approvalPct, 85) : prism.approvalPct,
       pImpulse: prism.pImpulse,
-      verdict: "active",
+      verdict: fastApproved ? "approved" : "active",
       amountSavedInr: 0,
       roastQuote: openingText,
       lastAudioBase64: audioBase64,

@@ -24,6 +24,7 @@ import {
   evaluateCourtroomWithPrism,
   generateParentReply,
   scoreTrapSeverityWithPrism,
+  shouldFastApproveNecessity,
   synthesizeParentVoice,
 } from "@/lib/sarvam-papapay";
 import { checkReceiptParseJob, startReceiptParseJob } from "@/lib/sarvam-phase2";
@@ -272,28 +273,37 @@ export async function POST(request: NextRequest) {
       .slice(0, 2)
       .map((s) => `${s.itemName} (₹${Math.round(s.amountInr)})`);
 
+    const fastApproved = shouldFastApproveNecessity({
+      prism,
+      trapContext,
+      amountInr: audit.trueTotalInr,
+    });
+
     const replyText = await generateParentReply({
       persona: q.persona,
       language: q.language,
       itemName: audit.title,
       amountInr: audit.trueTotalInr,
       trapContext,
-      familyMemory: {
-        goalName: topGoal?.name ?? null,
-        goalSavedInr: topGoal?.savedInr ?? 0,
-        goalTargetInr: topGoal?.targetInr ?? 0,
-        recentRejected,
-      },
+      familyMemory: fastApproved
+        ? null
+        : {
+            goalName: topGoal?.name ?? null,
+            goalSavedInr: topGoal?.savedInr ?? 0,
+            goalTargetInr: topGoal?.targetInr ?? 0,
+            recentRejected,
+          },
       turns: [],
       prism,
-      stage: "opening",
+      stage: fastApproved ? "final_approve" : "opening",
     });
 
     const { audioBase64, speaker } = await synthesizeParentVoice({
       text: replyText,
       language: q.language,
       persona: q.persona,
-      intensity: Boolean(trapContext) || prism.pImpulse >= 0.72 ? "angry" : "normal",
+      intensity:
+        !fastApproved && (Boolean(trapContext) || prism.pImpulse >= 0.72) ? "angry" : "normal",
     });
 
     // Save the active CourtroomSession with Turn 0 so Safari `/?resume=latest` continues
@@ -317,9 +327,9 @@ export async function POST(request: NextRequest) {
       language: q.language,
       trapContext: trapContext ?? null,
       turns: [openingTurn],
-      approvalPct: prism.approvalPct,
+      approvalPct: fastApproved ? Math.max(prism.approvalPct, 85) : prism.approvalPct,
       pImpulse: prism.pImpulse,
-      verdict: "active",
+      verdict: fastApproved ? "approved" : "active",
       amountSavedInr: 0,
       roastQuote: replyText,
       createdAt: nowIso,

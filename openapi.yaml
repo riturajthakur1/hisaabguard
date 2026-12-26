@@ -147,7 +147,7 @@ paths:
 
   /api/goals:
     get:
-      summary: List workspace savings goals + total saved via HisaabGuard
+      summary: List workspace savings goals + total saved via PakkaLu
       security: [{ workspaceCookie: [] }]
       responses:
         "200": { description: Savings goals }
@@ -157,6 +157,20 @@ paths:
       responses:
         "201": { description: Goal created }
         "400": { description: Validation error }
+    patch:
+      summary: Update a workspace savings goal (name, target, or saved amount)
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Goal updated }
+        "400": { description: Validation error }
+        "404": { description: Goal not found in workspace (BOLA safe) }
+    delete:
+      summary: Delete a workspace savings goal
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Goal deleted }
+        "400": { description: Validation error }
+        "404": { description: Goal not found in workspace (BOLA safe) }
 
   /api/impulse-check:
     get:
@@ -263,15 +277,20 @@ paths:
 
   /api/courtroom:
     get:
-      summary: List PapaPay courtroom sessions, Vault saved total, and active savings goal
+      summary: List PakkaLu courtroom sessions, Vault saved total, and active savings goal
       security: [{ workspaceCookie: [] }]
+      parameters:
+        - name: latest
+          in: query
+          schema: { type: string, enum: ["1"] }
+          description: When "1", also returns `latestSession` if an active session was updated in the last 30 minutes
       responses:
-        "200": { description: Sessions + Vault rollup }
+        "200": { description: Sessions + Vault rollup (plus optional latestSession) }
     post:
-      summary: Start a 3-turn voice courtroom session (Prism baseline + 105B Conversations + Bulbul v4 Flash)
+      summary: Start a 5-turn voice courtroom session (Prism baseline + 105B Conversations + Bulbul v4 Flash), with Turn-0 fast-approval for genuine necessities
       security: [{ workspaceCookie: [] }]
       responses:
-        "201": { description: Active courtroom session with opening MP3 audio }
+        "201": { description: Active or fast-approved courtroom session with opening MP3 audio }
         "400": { description: Validation error }
         "429": { description: Rate limited }
 
@@ -302,3 +321,43 @@ paths:
         "202": { description: Async Document AI job started }
         "400": { description: Validation / spoofed magic bytes }
         "413": { description: File > 5 MB }
+
+  /api/share-parse:
+    post:
+      summary: SSRF-safe Indian store product URL / shared-text parser (allow-listed Indian domains, max 4 redirects, 1.5 MB cap, 105B + JSON-LD/OG fallback)
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Extracted product name, price, merchant, and URL }
+        "400": { description: Invalid payload or disallowed domain }
+        "429": { description: Rate limited }
+
+  /api/shortcut-roast:
+    get:
+      summary: Issue signed HMAC-SHA256 workspace token (`wsToken`) for the caller's own workspace cookie
+      security: [{ workspaceCookie: [] }]
+      responses:
+        "200": { description: Returns `{ wsToken }` }
+    post:
+      summary: iPhone Back-Tap Shortcut endpoint — accepts raw binary image body OR multipart/form-data (`file`); runs magic-byte check + SHA-256 cached Document AI -> sarvam-105b-conversations audit -> Sarvam Prism (with necessity fast-approval) -> Bulbul v4 Flash MP3; saves active/approved CourtroomSession for `/?resume=latest` handoff
+      parameters:
+        - name: persona
+          in: query
+          schema: { type: string, enum: [strict_dad, caring_mom, baniya_uncle], default: strict_dad }
+        - name: language
+          in: query
+          schema: { type: string, enum: [hi-IN, en-IN, mr-IN, ta-IN, te-IN, bn-IN, kn-IN, pa-IN], default: hi-IN }
+        - name: format
+          in: query
+          schema: { type: string, enum: [audio, json], default: audio }
+        - name: wsToken
+          in: query
+          schema: { type: string }
+          description: Optional signed HMAC-SHA256 workspace token linking Shortcut requests to the user's browser vault
+      responses:
+        "200": { description: Raw `audio/mpeg` MP3 (default) or JSON audit + reply + audioBase64 + courtroomUrl }
+        "400": { description: Missing file, invalid body, or unsupported/spoofed file type }
+        "413": { description: File > 5 MB }
+        "422": { description: Document AI OCR failed }
+        "429": { description: Rate limited }
+        "502": { description: Sarvam upstream error }
+        "504": { description: Document AI OCR timeout }

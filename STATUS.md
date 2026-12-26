@@ -2,10 +2,10 @@
 
 > **Update this file at the end of every agent session.** It is the live baton passed between agents and days.
 
-- **Last Updated:** 2026-12-26 11:22 IST *(Day 2 Streak LOCKED — iPhone Back-Tap Shortcut Route + `/iphone` Guide!)*
-- **Current Phase:** **PapaPay MVP LIVE (`/` Courtroom · `/xray` Trap X-Ray · `/vault` Papa's Vault)**
-- **Overall Stage (Hackathon Rubric):** `building` → `shipped`-ready (record 90s demo video + run `docs/supabase-papapay.sql` + submit Update #2 / Social Posts / Tally Feedback)
-- **Active Next Action:** **Tomorrow (Dec 26):** Add **PWA `manifest.json` + Web Share Target API** (`Amazon / Flipkart Share → PakkaLoon` auto-imports product name, ₹ price & URL straight into Courtroom), add `uncle-speaking.jpg` avatar, record 90s demo video, submit **Update #2**, **Tally Feedback** (+10 pts), and **Social Posts #1 & #2** (+20 pts)!
+- **Last Updated:** 2026-12-26 12:12 IST *(Final repo wrap-up pushed)*
+- **Current Phase:** **PakkaLu — Final Wrap-Up Complete**
+- **Overall Stage (Hackathon Rubric):** `building` → `shipped`-ready (live app, Chrome extension, iPhone Back-Tap, OpenAPI spec, and README complete)
+- **Active Next Action:** Build paused per user decision — repo, OpenAPI spec, README, and live Vercel deployment are up to date.
 - **Hard Deadline:** **Dec 30, 2026, 12:00 AM IST** (target final leaderboard update by **Dec 29, 5:00 PM IST** to clear the ~3h review window).
 
 ---
@@ -49,7 +49,7 @@
 |---|---|---|---|---|---|---|
 | 1 | Saaras (STT) | `saaras:v4` | [x] | [x] | [x] | Phase 1 |
 | 2 | Sarvam 105B (LLM) | `sarvam-105b` | [x] | [x] | [x] | Phase 1 |
-| 3 | Document AI (Vision) | `sarvam-vision-v1` | [x] | [ ] | [x] | Phase 2 |
+| 3 | Document AI (Vision) | `sarvam-vision-v1` | [x] | [x] | [x] | Phase 2 |
 | 4 | Sarvam Prism (Decisions) | `sarvam-prism` | [x] | [x] | [x] | Phase 2 |
 | 5 | Bulbul (TTS) | `bulbul:v4-flash` | [x] | [x] | [x] | Phase 3 |
 
@@ -123,3 +123,4 @@ Log real bugs, docs mismatches, SDK rough edges, latency notes, and feature idea
 | 2026-12-25 21:57 | Antigravity | Verified **Tally Product Feedback Form (`https://tally.so/r/EqK2bo`) SUBMITTED** (`"Thanks for completing this form!"`) with 4 concrete SDK/API findings → queues **+10 pts** (**48 → 58 / 100** pending review) | Host-verified confirmation screen on `tally.so` | Post 2 Social Posts (+20), record 90s demo video (+10 → `shipped`), keep Dec 26–29 commit streak (+12) |
 | 2026-12-25 22:35 | Antigravity | Fixed **hallucinated EMI/countdown & fake cheaper-price bugs** (`extension/scrapers.js`, `extension/content.js`, `src/lib/sarvam-papapay.ts`): stripped delivery ETA text before deal-timer matching, set `trapContext=""` when zero traps exist (eliminates pink-elephant leak!), gated `trap` query param on `hasTrapAlert`, and reframed all 3 personas + Prism criteria as **fair, realistic, pause-creating family members** (forbids inventing cheaper prices, approves genuine needs fairly) | `node --check` OK; `npm run lint && npx tsc --noEmit && npm run build` PASS (24/24); live ₹500 SanDisk Pen Drive test PASS (Turn 0: `60%` / `0.20`, calm question, 0 forbidden words; Turn 1 college project: `95%` / `0.03`, fair approval, 0 forbidden words) | Reload extension in Chrome & re-test live on Amazon/Flipkart; record 90s demo video, Social Post #2, Dec 26–29 streak |
 | 2026-12-26 11:22 | Antigravity | Built **iPhone Back-Tap ("Papa Speaks Right Over Blinkit")**: `POST /api/shortcut-roast` (accepts raw binary image from Apple Shortcuts `POST File` OR `multipart/form-data`, SHA-256 cached Document AI → 105B → Prism → Bulbul v4 Flash MP3, default `format=audio` returning raw `audio/mpeg`), `/iphone` setup & live screenshot tester, drawer link, `README.md` update, and new `API8` spoof-byte smoke test in `tests/security-smoke.mjs` | `npm run lint && npx tsc --noEmit && npm run build` PASS + `npm test` **13/13 PASS** | Set up 3-block Apple Shortcut on iPhone & double-tap test on Blinkit checkout; record 90s demo video + Social Post #2 |
+| 2026-12-26 12:12 | Antigravity | **Final wrap-up & docs sync:** Shipped `9f0f9cd` (`sarvam-105b-conversations` audit fix), `87a4525` (checkout audit accuracy guards + `/iphone` reply handoff), `cccf8f8` (HMAC-SHA256 `wsToken` + `/?resume=latest` connected Shortcut→Safari session), `2ca6b0f` (Turn-0 fast-approval for genuine necessities & small essentials with live Prism test). Synced `openapi.yaml`, `README.md`, and `STATUS.md` — no further feature work planned. | `npm run lint && npx tsc --noEmit && npm run build` + live prod `npm test` | Build paused per user decision — repo, docs, and Vercel deployment are up to date |

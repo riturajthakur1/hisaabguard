@@ -12,8 +12,7 @@
 
 **Live App:** https://hisaabguard.vercel.app  
 **GitHub Repo:** https://github.com/riturajthakur1/pakkaloon  
-**API Spec:** [openapi.yaml](openapi.yaml)  
-**Demo Video:** `[ADD 90s YOUTUBE / LOOM LINK BEFORE FINAL SUBMIT]`
+**API Spec:** [openapi.yaml](openapi.yaml)
 
 ---
 
@@ -22,8 +21,6 @@
 | Home — Voice Courtroom Dialer | Inline EMI / Scan / Link Sheet | Papa's Vault & Custom Goals |
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/home.png" alt="PakkaLu Home" width="240" /> | <img src="docs/screenshots/emi-sheet.png" alt="PakkaLu EMI Trap Sheet" width="240" /> | <img src="docs/screenshots/vault.png" alt="PakkaLu Vault & Savings Goals" width="240" /> |
-
-*(Drop a screenshot of **Papa Peeks** running on Flipkart/Amazon in Chrome at `docs/screenshots/extension-peek.png` and it'll slot right in here!)*
 
 ---
 
@@ -40,13 +37,13 @@ flowchart LR
 ```
 
 ### Core Features Built
-1. **Hands-Free Voice Courtroom (`/`):** Live iPhone-style voice call with **Papa**, **Mummy**, or **Marwari Baniya Uncle** — photorealistic portraits crossfade smoothly as they speak. Auto-armed mic with Web Audio silence detection (VAD), **5-turn natural memory** (catches contradictions!), **live Savings Goal & recent-spend awareness**, **Sarvam Prism Approval Meter (`0–100%`)**, and **8 Indian languages**.
+1. **Hands-Free Voice Courtroom (`/`):** Live iPhone-style voice call with **Papa**, **Mummy**, or **Marwari Baniya Uncle** — photorealistic portraits crossfade smoothly as they speak. Auto-armed mic with Web Audio silence detection (VAD), **5-turn natural memory** (catches contradictions!), **live Savings Goal & recent-spend awareness**, **Sarvam Prism Approval Meter (`0–100%`)**, **Smart Necessity Fast-Approval** (whole-food staples like rice, milk, dal, and veggies, medicine, and small essentials get a calm 1-turn agreement with zero shouting; junk food, splurges, and fee traps trigger the pause), and **8 Indian languages**.
 2. **Chrome Extension — *"Papa Peeks"* (`extension/`):** Manifest V3 extension for **Amazon.in, Flipkart, Myntra, Ajio, Croma, Nykaa, Meesho, Swiggy, Zomato, Zepto & Blinkit**. Reads the **live rendered DOM** (zero CAPTCHA blocks!), peeks from the bottom-right corner (*"₹3,990? Lene se pehle baat kar le?"*), nudges on your first **Buy Now / Checkout** click, and **expands the live voice call right on the same page** (with drag bar + minimize/resume + 1-click bypass).
 3. **Unified Single-Screen Sheets (`IntakeSheet`):** **Scan Bill** (`Document AI` + `Prism`), **Paste Link** (1-tap clipboard paste + SSRF-safe auto-price fetch), and **EMI Trap** all open directly inside slide-up bottom sheets over `/` — zero page hopping.
 4. **Trap X-Ray (`/xray`):** Exposes **CCPA 2023 Dark Patterns** (*drip pricing*, *basket sneaking*, *false urgency*) and **Indian "No-Cost EMI" 18% GST on bank interest + processing fee + forfeited cash discount**, drafts a **National Consumer Helpline (1915)** complaint, and hands off full audit context straight into the live call.
 5. **Papa's Vault & Custom Savings Goals (`/vault`):** Create, edit, and delete your own **Savings Goals** (`PATCH` / `DELETE /api/goals`), with blocked impulse buys automatically filling your top **`Auto-fills`** goal + shareable **Roast Cards** (`navigator.share`).
 6. **PWA + Android Web Share Target (`/share`):** Install **PakkaLu** to your phone home screen (`manifest.webmanifest`) and share products directly from Amazon/Flipkart into the courtroom.
-7. **iPhone Back-Tap Shortcut (`/iphone` + `POST /api/shortcut-roast`):** Double-tap the back of your iPhone while staring at **Blinkit, Zepto, Swiggy, Amazon, or GPay** checkout — runs `Document AI` → `105B` → `Prism` → `Bulbul v4 Flash` and returns raw `audio/mpeg` so **Papa / Mummy / Uncle ji speaks aloud right over the app** without switching screens!
+7. **iPhone Back-Tap Shortcut (`/iphone` + `POST /api/shortcut-roast`):** Double-tap the back of your iPhone while staring at **Blinkit, Zepto, Swiggy, Amazon, or GPay** checkout — runs `Document AI` → `sarvam-105b-conversations` → `Prism` (with necessity fast-approval) → `Bulbul v4 Flash` and returns raw `audio/mpeg` so **Papa / Mummy / Uncle ji speaks aloud right over the app**. Uses a **signed `wsToken` vault sync** + **`/?resume=latest` connected handoff** so tapping straight into Safari continues the exact same conversation without losing context!
 
 ---
 
@@ -98,7 +95,7 @@ npm run lint && npx tsc --noEmit && npm run build
 TEST_BASE_URL=https://hisaabguard.vercel.app npm test
 ```
 
-Enforces OWASP API Top 10 controls (`API1` `hg_workspace_id` cookie BOLA isolation, `API3` strict Zod allow-lists, `API4` per-IP sliding-window rate limits + file/payload caps, `API8` scoped `frame-ancestors` CSP on `/` + `X-Frame-Options: DENY` on APIs + magic-byte upload sniffing + SSRF-safe store allow-list on `/api/share-parse`). *Honest coverage note: `strix` CLI was not installed locally, so automated checks run via our deterministic `node --test` smoke suite in [tests/security-smoke.mjs](tests/security-smoke.mjs).*
+Enforces OWASP API Top 10 controls (`API1` `hg_workspace_id` cookie BOLA isolation + HMAC-SHA256 `wsToken` signing for iPhone Shortcuts, `API3` strict Zod allow-lists, `API4` per-IP sliding-window rate limits + file/payload caps, `API8` scoped `frame-ancestors` CSP on `/` + `X-Frame-Options: DENY` on APIs + magic-byte upload sniffing + SSRF-safe store allow-list on `/api/share-parse`). *Honest coverage note: `strix` CLI was not installed locally, so automated checks run via our **13/13** deterministic `node --test` smoke suite in [tests/security-smoke.mjs](tests/security-smoke.mjs).*
 
 - API Spec: [openapi.yaml](openapi.yaml)
 - Research & Architecture: [docs/RESEARCH_AND_ARCHITECTURE.md](docs/RESEARCH_AND_ARCHITECTURE.md)
